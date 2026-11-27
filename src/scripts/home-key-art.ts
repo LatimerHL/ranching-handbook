@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { revealHomeGraphics, takePreparedHomeMedia } from './home-media';
 import { mountHomeParallax } from './home-parallax';
 import { mountSlimeBlink } from './home-slime-blink';
 import { mountSlimeDrip } from './home-slime-drip';
@@ -129,17 +130,18 @@ function stopVoice() {
   unmountVoice = undefined;
 }
 
-function startVoicePreload(hero: HTMLElement, signal: AbortSignal) {
+function startVoicePreload(hero: HTMLElement, signal: AbortSignal, cached?: ReadonlyMap<string, string>) {
   const source = hero.querySelector<HTMLElement>('.home-key-art')?.dataset.voiceSrc;
   if (!source) return undefined;
   try {
-    return preloadSlimeVoices(new URL(source, document.baseURI), signal);
+    return preloadSlimeVoices(new URL(source, document.baseURI), signal, cached);
   } catch {
     return undefined;
   }
 }
 
 const voiceGraceMs = 8000;
+const showLoadingDelayMs = 180;
 
 // Give audio time to finish after the artwork is ready. A stalled clip can continue in the
 // background after this deadline, and the click handler can still fetch it on demand.
@@ -171,18 +173,17 @@ async function decodeGraphics(hero: HTMLElement, signal: AbortSignal) {
   }
 }
 
-function finishKeyArtLoad(hero: HTMLElement, loaded: boolean, voices?: VoiceLibrary) {
-  for (const rig of hero.querySelectorAll('[data-rig-pending]')) rig.removeAttribute('data-rig-pending');
+function finishKeyArtLoad(hero: HTMLElement, loaded: boolean, voices: VoiceLibrary | undefined, alreadyVisible = false) {
   const scenes = [...hero.querySelectorAll<HTMLElement>('.home-key-art')];
   if (!loaded) {
     // Leave the page usable if a graphic fails, without playing an incomplete entrance.
     hero.dataset.loadError = '';
-  } else if (reducedMotion.matches) {
+  } else if (alreadyVisible || reducedMotion.matches) {
     for (const scene of scenes) scene.dataset.entrance = 'settled';
   } else {
     playKeyArtEntrance(scenes);
   }
-  hero.removeAttribute('data-loading');
+  revealHomeGraphics(hero);
   startBlink();
   startJelly();
   startTwitch();
@@ -194,13 +195,23 @@ async function startKeyArt() {
   const hero = document.querySelector<HTMLElement>('.home-hero');
   if (!hero || hero === mountedHero) return;
   mountedHero = hero;
-  mediaLoad = new AbortController();
+  const prepared = takePreparedHomeMedia(hero);
+  mediaLoad = prepared?.controller ?? new AbortController();
   const { signal } = mediaLoad;
   startParallax();
   // Both orientations must be ready so a resize during the entrance can switch scenes.
-  const voices = startVoicePreload(hero, signal);
-  const loaded = await decodeGraphics(hero, signal);
-  await settleVoice(voices, signal);
+  const voices = startVoicePreload(hero, signal, prepared?.voices);
+  if (prepared?.graphicsReady) {
+    finishKeyArtLoad(hero, true, voices, true);
+    return;
+  }
+  // Browser memory-cache hits can also decode quickly on the live page. Give them a
+  // chance to paint without flashing the overlay, even when the cache-only fetch missed.
+  const showLoading = window.setTimeout(() => {
+    if (!signal.aborted) hero.dataset.showLoading = '';
+  }, showLoadingDelayMs);
+  const loaded = await decodeGraphics(hero, signal).finally(() => window.clearTimeout(showLoading));
+  if (hero.hasAttribute('data-show-loading')) await settleVoice(voices, signal);
   if (!signal.aborted && hero.isConnected) finishKeyArtLoad(hero, loaded, voices);
 }
 

@@ -22,15 +22,15 @@ export type VoiceLibrary = {
   ready: Promise<void>;
 };
 
-const libraryPaths = (): string[] => [...new Set(Object.values(slimeVoices).flat())];
+export const slimeVoiceFiles = (): string[] => [...new Set(Object.values(slimeVoices).flat())];
 
 // The clips must not crowd out the artwork that the entrance is waiting for: a handful of requests at
 // a time, and low priority where the browser honours it.
 const fetchConcurrency = 4;
 
-export function preloadSlimeVoices(base: string | URL, signal: AbortSignal): VoiceLibrary {
-  const clips: VoiceClips = new Map();
-  if (signal.aborted) return { clips, ready: Promise.resolve() };
+export function preloadSlimeVoices(base: string | URL, signal: AbortSignal, cached?: ReadonlyMap<string, string>): VoiceLibrary {
+  if (signal.aborted) return { clips: new Map(), ready: Promise.resolve() };
+  const clips: VoiceClips = new Map(cached);
 
   const created: string[] = [];
   let disposed = false;
@@ -42,7 +42,7 @@ export function preloadSlimeVoices(base: string | URL, signal: AbortSignal): Voi
     clips.clear();
   };
 
-  const pending = libraryPaths();
+  const pending = slimeVoiceFiles().filter(file => !clips.has(file));
   const load = async (file: string) => {
     try {
       const response = await fetch(new URL(file, base).href, { signal, priority: 'low' } as RequestInit);

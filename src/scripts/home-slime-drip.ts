@@ -66,7 +66,7 @@ export function mountSlimeDrip(hero: HTMLElement): () => void {
 
   hero.querySelectorAll<HTMLElement>('[data-rig="honey"]').forEach(rig => {
     const body = rig.querySelector<HTMLImageElement>('[data-part="body"]');
-    const source = body?.getAttribute('src');
+    const source = body?.dataset.originalSrc ?? body?.getAttribute('src');
     if (!source) return;
     const folder = source.slice(0, source.lastIndexOf('/') + 1);
     schedule(rig, [`${folder}drip1.webp`, `${folder}drip2.webp`], firstDelayMs + between([0, gapMs[1]]));

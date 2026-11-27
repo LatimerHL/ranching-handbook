@@ -1,3 +1,5 @@
+import { applyPreparedHomeGraphics, prepareCachedHomeMedia } from './home-media';
+
 let clearProgress: (() => void) | undefined;
 
 function revealOrdinaryPage() {
@@ -97,11 +99,17 @@ document.addEventListener('astro:before-preparation', event => {
     try {
       await loadPage();
       if (event.defaultPrevented || event.signal.aborted) return;
-      // Swap as soon as the HTML is ready. The home hero manages its own media loading in place.
       event.newDocument.body.removeAttribute('data-page-loading');
+      const hero = event.newDocument.body.querySelector<HTMLElement>('.home-hero[data-loading]');
+      if (hero) await prepareCachedHomeMedia(hero, event.to, event.signal);
     } finally {
       // Finish on the current page before Astro captures it for the transition.
       await completeProgress?.();
     }
   };
+});
+
+document.addEventListener('astro:after-swap', () => {
+  const hero = document.querySelector<HTMLElement>('.home-hero');
+  if (hero) applyPreparedHomeGraphics(hero);
 });

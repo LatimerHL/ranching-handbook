@@ -60,7 +60,7 @@ const { navigation = false, home = false } = Astro.props;
     background: color-mix(in srgb, var(--cover-base) 62%, transparent);
   }
   @media (scripting: enabled) {
-    :global(.home-hero[data-loading]) .home-loading {
+    :global(.home-hero[data-show-loading]) .home-loading {
       opacity: 1;
       visibility: visible;
       transition: none;
