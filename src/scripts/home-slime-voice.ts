@@ -1,11 +1,6 @@
-// A poked slime answers. Each slime has a small library of clips and a click plays one of them at
-// random -- never the same clip twice in a row, because the libraries run from two clips to twenty
-// and a repeat is the easiest way to make them feel smaller than they are.
-//
-// Every slime has its own element, so two pokes on two slimes overlap the way a pen of animals
-// would: poking the bat does not cut the rabbit off mid-word. A piece that is still wobbling or
-// still talking ignores further pokes at itself -- its clip plays to the end, and the next poke after
-// that answers as usual. That rule is shared with the wobble in `./slime-poke`.
+// A click plays a random clip for the piece, avoiding consecutive repeats. Each piece has its own
+// player, so clips from different pieces can overlap. The lock in `./slime-poke` ignores further
+// clicks on the same piece until its clip and motion have both finished.
 //
 // The clips start downloading during the loading preview and are kept as object URLs. If a clip
 // is still missing when a slime is poked, the player can fetch it on demand.
@@ -70,26 +65,21 @@ export function preloadSlimeVoices(base: string | URL, signal: AbortSignal, cach
   return { clips, ready };
 }
 
-const pick = (item: string, last: Map<string, string>): string | undefined => {
+const pick = (item: string, key: string, last: Map<string, string>): string | undefined => {
   const clips = slimeVoices[item];
   if (!clips?.length) return undefined;
   if (clips.length === 1) return clips[0];
   let index = Math.floor(Math.random() * clips.length);
   // Re-roll the one clip that would repeat: a loop over a two-clip library is still random.
-  if (clips[index] === last.get(item)) index = (index + 1) % clips.length;
-  last.set(item, clips[index]);
+  if (clips[index] === last.get(key)) index = (index + 1) % clips.length;
+  last.set(key, clips[index]);
   return clips[index];
 };
 
 export function mountSlimeVoice(hero: HTMLElement, preloaded?: VoiceClips): () => void {
-  // One element per slime: separate elements are what lets two answers play at once, and it also
-  // means a slime's own clip is never rewound by anything but that slime.
   const players = new Map<string, HTMLAudioElement>();
   const last = new Map<string, string>();
-  // Which slimes are still talking. A slime is claimed as soon as its clip starts, so a poke that
-  // lands while the clip is still decoding is ignored just like one that lands mid-word; the claim
-  // is given back when the clip ends, or when the browser refuses to play it.
-  const speaking = new Set<string>();
+  const speaking = new Map<string, () => void>();
 
   const playerFor = (item: string): HTMLAudioElement => {
     let player = players.get(item);
@@ -109,49 +99,45 @@ export function mountSlimeVoice(hero: HTMLElement, preloaded?: VoiceClips): () =
     const item = piece.dataset.voice;
     const base = piece.closest<HTMLElement>('.home-key-art')?.dataset.voiceSrc;
     if (!item || !base) return;
-    // Mid-wobble, or still talking: the poke is spent. The wobble checks the same answer for this
-    // click, so the two effects never restart each other's slime.
-    if (blocked(event, piece)) return;
-    // Let this slime finish what it is saying rather than cutting itself off. Other slimes are
-    // untouched: their clips keep playing under this one.
-    if (speaking.has(item)) return;
-    const file = pick(item, last);
+    const pickup = piece.hasAttribute('data-poke-rotate');
+    const key = pickup ? piece.dataset.pieceId ?? item : item;
+    if (blocked(event, piece) || speaking.has(key)) return;
+    const file = pick(item, key, last);
     if (!file) return;
 
     // The library entry is already relative to the voice root: `cotton/...` for the slime's own
     // clips, `shared/...` for the ones two slimes both use. The load step usually holds the bytes
     // already, so the click only has to start the element.
     const url = preloaded?.get(file) ?? `${base}${file}`;
-    const player = playerFor(item);
+    const player = playerFor(key);
     // Re-assigning the same source is treated as no change, so a repeat click only rewinds it.
     if (player.src !== url) player.src = url;
     else player.currentTime = 0;
-    speaking.add(item);
     hold(piece, 'voice');
     const done = () => {
-      speaking.delete(item);
+      if (speaking.get(key) !== done) return;
+      speaking.delete(key);
+      player.removeEventListener('ended', done);
+      player.removeEventListener('error', done);
       release(piece, 'voice');
     };
-    player.addEventListener('ended', done, { once: true });
-    // A rejected play() means the browser refused (no gesture, or the element was torn down); hand the
-    // slime back so the next poke can try again.
-    void player.play().catch(() => {
-      player.removeEventListener('ended', done);
-      done();
-    });
+    speaking.set(key, done);
+    player.addEventListener('ended', done);
+    player.addEventListener('error', done);
+    void player.play().catch(done);
     // Let the rest of the page react to the same poke (a mouth, a squash) without knowing about audio.
-    piece.dispatchEvent(new CustomEvent('slime-voice', { bubbles: true, detail: { item, file, piece } }));
+    if (!pickup) piece.dispatchEvent(new CustomEvent('slime-voice', { bubbles: true, detail: { item, file, piece } }));
   };
 
   hero.addEventListener('click', onClick);
 
   return () => {
     hero.removeEventListener('click', onClick);
+    for (const done of speaking.values()) done();
     for (const player of players.values()) {
       player.pause();
       player.removeAttribute('src');
     }
     players.clear();
-    speaking.clear();
   };
 }

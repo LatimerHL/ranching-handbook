@@ -36,17 +36,20 @@ CSS `cursor:` 对 WebP 的支持在部分浏览器上不稳定，所以指针保
 
 ### 音频
 
-首页的史莱姆被点击时会随机播放自己的叫声。音频放在 `assets/home-scene/voice/<史莱姆>/`，统一为 AAC-LC 封装在 MP4 里（`.m4a`）、单声道 44.1 kHz、48 kbps；多只史莱姆共用的片段只存一份，放在 `voice/shared/`，由各自的列表指向同一个文件。游戏原声首尾带着数字静音（整段采样为 0），构建时只切掉这一段：阈值 −100 dB 低于一个 16-bit LSB，所以任何非零采样都算有声，混响尾巴不会被切掉，听感与源文件一致。新增或替换音频时按同一配方转码：
+首页的史莱姆、鸡、结晶和水果被点击时会随机播放对应音效。音频放在 `assets/home-scene/voice/`，统一采用单声道 AAC-LC（`.m4a`，44.1 kHz，目标码率 48 kbps）。共用片段放在 `voice/shared/`，由各自的列表指向同一个文件。
+
+响度以各段最响的 50 毫秒的 K 加权测量值为参考，结晶和水果略轻于角色叫声。转码后的真峰值控制在 −6 dBTP 以下，为叠播留出余量。新增叫声时，从原始 WAV 去掉首尾的数字静音并应用按片段测得的增益。阈值 −100 dB 低于一个 16-bit LSB，可保留混响尾音。峰值较高的片段还需在编码前限峰，下面是只需调整增益时的命令示例。
 
 ```sh
+gain_db=-5
 ffmpeg -i clip.wav -ac 1 -ar 44100 \
-  -af "silenceremove=start_periods=1:start_threshold=-100dB:start_silence=0.01:detection=peak,areverse,silenceremove=start_periods=1:start_threshold=-100dB:start_silence=0.01:detection=peak,areverse" \
+  -af "silenceremove=start_periods=1:start_threshold=-100dB:start_silence=0.01:detection=peak,areverse,silenceremove=start_periods=1:start_threshold=-100dB:start_silence=0.01:detection=peak,areverse,volume=${gain_db}dB" \
   -c:a aac -profile:a aac_low -b:a 48k -movflags +faststart -map_metadata -1 clip.m4a
 ```
 
-再把文件名加进 `src/data/slime-voice.ts` 中对应史莱姆的列表（路径相对 `assets/home-scene/voice/`）。首页先显示文字和按钮，音频（9 只史莱姆共 64 条、约 268 KB）与图像同时预载。图像就绪后，加载遮罩最多再等音频 8 秒。尚未完成的片段会继续在后台加载，点击时也可直接取用。
+再把文件名加进 `src/data/slime-voice.ts` 中对应元素或类别的列表，路径相对 `assets/home-scene/voice/`。首页先显示文字和按钮，76 条音效与图像同时预载。图像就绪后，加载遮罩最多再等音频 8 秒。尚未完成的片段会继续在后台加载，点击时也可直接取用。
 
-每只史莱姆一个播放器：点另一只不会打断这一只，几声叫可以叠在一起；同一只没说完时再点它不会从头重来，说完之后再点才换下一段。
+不同元素的音效可以叠播。同一元素会等音效和点击动画都结束后再响应下一次点击。
 
 ### 视频
 

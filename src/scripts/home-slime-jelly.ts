@@ -20,6 +20,15 @@ const settle = [
   { transform: 'scale(1, 1)', offset: 1 },
 ];
 const settleMs = 620;
+const shake = [
+  { transform: 'rotate(0deg)' },
+  { transform: 'rotate(7deg)' },
+  { transform: 'rotate(-6deg)' },
+  { transform: 'rotate(4deg)' },
+  { transform: 'rotate(-2deg)' },
+  { transform: 'rotate(0deg)' },
+];
+const shakeMs = 320;
 
 export function mountSlimeJelly(hero: HTMLElement): () => void {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,15 +41,16 @@ export function mountSlimeJelly(hero: HTMLElement): () => void {
 
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const piece = target.closest('[data-jelly]');
+    const piece = target.closest('[data-jelly], [data-poke-rotate]');
     if (!piece) return;
     // Mid-wobble, or still answering: either way this poke is spent before it starts.
     if (blocked(event, piece)) return;
     const body = piece.querySelector<HTMLElement>('.home-key-art-jelly');
     if (!body) return;
 
-    running.get(body)?.cancel();
-    const animation = body.animate(settle, { duration: settleMs, easing: 'linear' });
+    const animation = piece.hasAttribute('data-poke-rotate')
+      ? body.animate(shake, { duration: shakeMs, easing: 'ease-in-out' })
+      : body.animate(settle, { duration: settleMs, easing: 'linear' });
     running.set(body, animation);
     hold(piece, 'jelly');
     const done = () => {

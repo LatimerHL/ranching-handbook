@@ -9,16 +9,24 @@
 const held = new WeakMap<Element, Set<string>>();
 const decided = new WeakMap<Event, boolean>();
 
+// Both layouts show the same pickup, so they share one click lock during an orientation change.
+function pokeTarget(piece: Element): Element {
+  const id = piece.getAttribute('data-piece-id');
+  if (!id || !piece.hasAttribute('data-poke-rotate')) return piece;
+  return piece.closest('.home-hero')?.querySelector(`[data-poke-rotate][data-piece-id="${CSS.escape(id)}"]`) ?? piece;
+}
+
 /** Claim a piece for one of its effects (`jelly`, `voice`) until that effect finishes. */
 export function hold(piece: Element, effect: string): void {
-  const effects = held.get(piece) ?? new Set<string>();
+  const target = pokeTarget(piece);
+  const effects = held.get(target) ?? new Set<string>();
   effects.add(effect);
-  held.set(piece, effects);
+  held.set(target, effects);
 }
 
 /** Give the piece back once that effect is over, whether it finished or was torn down. */
 export function release(piece: Element, effect: string): void {
-  held.get(piece)?.delete(effect);
+  held.get(pokeTarget(piece))?.delete(effect);
 }
 
 /**
@@ -28,7 +36,7 @@ export function release(piece: Element, effect: string): void {
 export function blocked(event: Event, piece: Element): boolean {
   let value = decided.get(event);
   if (value === undefined) {
-    value = (held.get(piece)?.size ?? 0) > 0;
+    value = (held.get(pokeTarget(piece))?.size ?? 0) > 0;
     decided.set(event, value);
   }
   return value;

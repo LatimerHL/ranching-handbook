@@ -139,20 +139,14 @@ const scenes: { orientation: string; scene: Scene; beam: Point; background: Rect
 const assetId = (file: string) => file.replace(/^bubbles-clarified\//, 'bubbles/');
 const assetsByPieceId = new Map<string, string>();
 
-// A slime's voices live under its item id, which is the sprite name minus the folder and the
-// `-slime` suffix: `foreground/slimes/cotton-slime.webp` -> `cotton`. The sea hen, the pogofruit and
-// the plorts have no voice library, so they simply carry no `data-voice` and stay silent.
 const voiceBase = assets + 'voice/';
-// Only a slime answers a poke: the sprite name has to carry the `-slime` suffix, so the pink plort
-// crystal (which is also just "pink") stays quiet.
-const slimeOf = (file: string) => {
-  // Plorts are pickups, not creatures: a plort named after its slime would borrow that slime's voice.
-  if (file.startsWith('foreground/plorts/')) return undefined;
-  const name = (file.split('/').pop() ?? '').replace(/\.(?:png|webp)$/, '');
-  return name.endsWith('-slime') ? name.slice(0, -'-slime'.length) : name;
+const pickupOf = (file: string) => {
+  if (file.startsWith('foreground/plorts/')) return 'plort';
+  if (file === 'background-slimes/pogofruit.webp') return 'food';
 };
-const voiceOf = (file: string) => {
-  const item = slimeOf(file);
+const slimeVoiceOf = (file: string) => {
+  const name = (file.split('/').pop() ?? '').replace(/\.(?:png|webp)$/, '');
+  const item = name.replace(/-slime$/, '');
   return item && slimeVoices[item] ? item : undefined;
 };
 
@@ -224,6 +218,8 @@ for (const { orientation, scene } of scenes) {
                 };
                 const rig = piece.tint ? undefined : slimeRigs[piece.file];
                 const pivot = piece.tint ? undefined : slimePivots[piece.file];
+                const pickup = pickupOf(piece.file);
+                const voice = pickup ?? slimeVoiceOf(piece.file);
                 const motions = piece.tint ? undefined : partMotions[piece.file];
                 const sway = piece.tint ? undefined : bodySway[piece.file];
                 // The wobble pivots on the eye line (the chicken's claws): the jelly wrapper carries
@@ -244,7 +240,7 @@ for (const { orientation, scene } of scenes) {
                     data-rig-pending=""
                     data-jelly={pivot === undefined ? undefined : ''}
                     data-sway={sway === undefined ? undefined : ''}
-                    data-voice={voiceOf(piece.file)}
+                    data-voice={voice}
                     style={{ ...placement, filter: piece.filter, '--sway-angle': sway === undefined ? undefined : `${sway}deg` }}
                   >
                     <span class="home-key-art-jelly" style={jellyStyle}>
@@ -376,12 +372,12 @@ for (const { orientation, scene } of scenes) {
                   </span>
                 ) : (
                   <>
-                    {pivot === undefined ? (
+                    {pivot === undefined && !pickup ? (
                       <img
                         class="home-key-art-piece"
                         data-piece-id={piece.id}
                         data-asset-id={assetId(piece.file)}
-                        data-voice={voiceOf(piece.file)}
+                        data-voice={voice}
                         src={src}
                         alt=""
                         width={Math.round(piece.width)}
@@ -389,15 +385,14 @@ for (const { orientation, scene } of scenes) {
                         style={{ ...placement, filter: piece.filter }}
                       />
                     ) : (
-                      // A sprite with no cut-outs still wobbles on its eye line, so it needs the same
-                      // wrapper the rigs use: the outer span holds the geometry, the jelly inside it
-                      // is the part that squashes.
+                      // The inner sprite can squash or rotate independently of its placement.
                       <span
                         class="home-key-art-piece"
                         data-piece-id={piece.id}
                         data-asset-id={assetId(piece.file)}
-                        data-jelly=""
-                        data-voice={voiceOf(piece.file)}
+                        data-jelly={pivot === undefined ? undefined : ''}
+                        data-poke-rotate={pickup ? '' : undefined}
+                        data-voice={voice}
                         style={{ ...placement, filter: piece.filter }}
                       >
                         <span class="home-key-art-jelly" style={jellyStyle}>
@@ -586,8 +581,7 @@ for (const { orientation, scene } of scenes) {
   }
   .home-key-art[data-orientation="portrait"] .home-key-art-frame { container-type: inline-size; }
   .home-key-art-piece { position: absolute; transform-origin: top left; }
-  /* The artwork is a decorative backdrop and lets the pointer fall through. The slimes are the one
-     exception: a poke is a click, and the piece has to be a hit target to hear it. */
+  /* Pieces with a click response are hit targets within the decorative backdrop. */
   .home-key-art-piece[data-voice],
   .home-key-art-piece[data-jelly] { pointer-events: auto; }
   /* A poke squashes the body around the line through its eyes (the chicken's claws), which sits
