@@ -243,7 +243,7 @@ for (const { orientation, scene } of scenes) {
                     data-voice={voice}
                     style={{ ...placement, filter: piece.filter, '--sway-angle': sway === undefined ? undefined : `${sway}deg` }}
                   >
-                    <span class="home-key-art-jelly" style={jellyStyle}>
+                    <span class="home-key-art-jelly" data-poke-motion={sway === undefined ? undefined : 2} style={jellyStyle}>
                       {rig.layers.map(part => {
                         const motion = motionOf(motions, part);
                         const face = rig.faceParts?.[part];
@@ -672,12 +672,7 @@ for (const { orientation, scene } of scenes) {
       animation-iteration-count: infinite;
     }
     .home-key-art[data-entrance] .home-key-art-part[data-motion="flap"] { animation-name: key-art-part-flap; }
-    /* Butterfly wings: narrow and snap open around the hinge, which is how a beat reads on a flat
-       sprite. The timing keeps the downstroke quick and the recovery a little slower. */
-    .home-key-art[data-entrance] .home-key-art-part[data-motion="beat"] {
-      animation-name: key-art-part-beat;
-      animation-timing-function: cubic-bezier(.45, 0, .55, 1);
-    }
+    .home-key-art[data-entrance] .home-key-art-part[data-motion="beat"] { animation-name: key-art-part-beat; }
     .home-key-art[data-entrance] .home-key-art-part[data-motion="sway"] { animation-name: key-art-part-sway; }
     /* A heavy, runny body: the part leans from a point near its top, so the lower half lags behind like
        honey that has not set yet. Turns rather than stretches, which keeps the outline soft. */
@@ -705,8 +700,8 @@ for (const { orientation, scene } of scenes) {
   }
 
   @keyframes key-art-idle-bob {
-    0%, 100% { translate: 0 .22%; }
-    50% { translate: 0 -.68%; }
+    0%, 100% { translate: 0 .58%; }
+    50% { translate: 0 -1.04%; }
   }
   @keyframes key-art-idle-breathe {
     0%, 100% { scale: 1; translate: 0 0; }
@@ -721,14 +716,20 @@ for (const { orientation, scene } of scenes) {
     0%, 100% { rotate: calc(var(--swing, 8deg) * -1); }
     50% { rotate: var(--swing, 8deg); }
   }
-  /* One beat: the wings lift, then turn away from the viewer at the top of the stroke. The turn is a
-     yaw under `perspective`, which narrows the wing towards its tip and gives the foreshortening a
-     real vanishing direction -- the thing a flat squash cannot fake. It holds edge-on for a moment,
-     then swings back down and slightly past its resting spread. */
+  /* Perspective foreshortens each wing as it turns away around its hinge and opens again. */
   @keyframes key-art-part-beat {
-    0% { rotate: 0deg; transform: perspective(var(--beat-perspective, 320px)) rotateY(0deg); }
-    56% { rotate: var(--swing, 8deg); transform: perspective(var(--beat-perspective, 320px)) rotateY(var(--turn, 30deg)) scaleY(var(--stretch, 1)); }
-    100% { rotate: 0deg; transform: perspective(var(--beat-perspective, 320px)) rotateY(0deg); }
+    /* Ease into and out of the open pose across the loop boundary. */
+    0% {
+      rotate: 0deg;
+      transform: perspective(var(--beat-perspective, 320px)) rotateY(0deg) scaleY(1);
+      animation-timing-function: cubic-bezier(.32, 0, .62, 1);
+    }
+    42% {
+      rotate: var(--swing, 8deg);
+      transform: perspective(var(--beat-perspective, 320px)) rotateY(var(--turn, 30deg)) scaleY(var(--stretch, 1));
+      animation-timing-function: cubic-bezier(.38, 0, .68, 1);
+    }
+    100% { rotate: 0deg; transform: perspective(var(--beat-perspective, 320px)) rotateY(0deg) scaleY(1); }
   }
   /* A folded part is drawn twice: the half that stays put, and a flap built from the same art, clipped
      to the crease's far side and swung about that crease. At 0deg the two halves meet and the wing looks

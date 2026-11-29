@@ -31,25 +31,27 @@ const shake = [
 const shakeMs = 320;
 
 function playPartReaction(piece: Element): () => void {
+  const defaultCycles = piece.matches('[data-rig="flutter"]') ? 2 : 1;
   const tracks = [...piece.querySelectorAll('[data-poke-motion]')]
-    .flatMap(part => part.getAnimations())
-    .flatMap(animation => {
-      const period = animation.effect?.getTiming().duration;
-      return animation.playState === 'running' && typeof period === 'number'
-        ? [{ animation, period, rate: animation.playbackRate }]
-        : [];
+    .flatMap(part => {
+      const cycles = Number(part.getAttribute('data-poke-motion')) || defaultCycles;
+      return part.getAnimations().flatMap(animation => {
+        const period = animation.effect?.getTiming().duration;
+        return animation instanceof CSSAnimation && animation.playState === 'running' && typeof period === 'number'
+          ? [{ animation, rate: animation.playbackRate, boostRate: 2 * period * cycles / settleMs }]
+          : [];
+      });
     });
 
   // Add extra cycles to the existing animation while keeping its current pose. The sine-squared
   // boost starts and ends at the idle speed.
-  const extraCycles = piece.matches('[data-rig="flutter"]') ? 2 : 1;
   let frame = 0;
   const start = performance.now();
   const speedUp = (now: number) => {
     const progress = Math.min(1, Math.max(0, (now - start) / settleMs));
     const boost = Math.sin(Math.PI * progress) ** 2;
-    for (const { animation, period, rate } of tracks) {
-      animation.updatePlaybackRate(rate + (2 * period * extraCycles / settleMs) * boost);
+    for (const { animation, rate, boostRate } of tracks) {
+      animation.updatePlaybackRate(rate + boostRate * boost);
     }
     if (progress < 1) frame = requestAnimationFrame(speedUp);
   };

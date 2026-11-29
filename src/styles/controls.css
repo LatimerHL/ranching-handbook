@@ -279,7 +279,7 @@ html[data-input="mouse"] .home-icon-button:hover,
 .home-tilt-toast {
   position: fixed;
   inset-inline: 0;
-  inset-block-end: calc(1.1rem + env(safe-area-inset-bottom));
+  inset-block-start: calc(1.1rem + env(safe-area-inset-top));
   z-index: 7;
   inline-size: fit-content;
   max-inline-size: min(26rem, calc(100vw - 2rem));
@@ -296,9 +296,17 @@ html[data-input="mouse"] .home-icon-button:hover,
   text-wrap: balance;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(.4rem);
+  transform: translateY(-.4rem);
   transition: opacity var(--motion-short, .18s) ease,
     transform var(--motion-short, .18s) var(--ease-enter, ease);
+}
+
+@media (max-width: 40rem) {
+  .home-tilt-toast {
+    inset-block-start: auto;
+    inset-block-end: calc(1.1rem + env(safe-area-inset-bottom));
+    transform: translateY(.4rem);
+  }
 }
 
 .home-tilt-toast[data-visible] {

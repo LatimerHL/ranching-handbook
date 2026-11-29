@@ -154,8 +154,8 @@ export const partMotions: Record<string, PartMotion[]> = {
     // inner edge x 0.74), at the wing's mid height: the vertical door axis drawn on the reference.
     // Each axis sits at the outer end of its contact patch, so the whole blade lies on the outside of the
     // hinge: the edge that meets the body stays put and only the free edge swings.
-    { part: 'wing1', kind: 'beat', angle: 0, period: 2400, offset: 0, origin: [0.435, 0.5785], turn: -40, stretch: 1.06, poke: true },
-    { part: 'wing2', kind: 'beat', angle: 0, period: 2400, offset: 0, origin: [0.72, 0.452], turn: 45, poke: true },
+    { part: 'wing1', kind: 'beat', angle: 0, period: 4400, offset: 0, origin: [0.435, 0.5785], turn: -40, stretch: 1.06, poke: true },
+    { part: 'wing2', kind: 'beat', angle: 0, period: 4400, offset: 0, origin: [0.72, 0.452], turn: 45, poke: true },
   ],
   'background-slimes/angler-slime.webp': [
     { part: 'sidefin1', kind: 'sway', angle: 6, period: 2600, offset: -400, origin: [0.1126, 0.3265], poke: true },
