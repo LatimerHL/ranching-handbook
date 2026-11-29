@@ -9,7 +9,9 @@
   --quote-border: #829575;
   --quote-ink: #444e3e;
   --quote-surface: #e9eddf;
-  --table-head: #e8ecdf;
+  --table-head: #e2e8d8;
+  --table-stripe: #f1f1e7;
+  --table-shadow: rgb(39 44 34 / 16%);
   --code-surface: #eceee3;
   --footer-surface: #efeee2;
   --focus-ring: #884b32;
@@ -28,7 +30,9 @@
   --quote-border: #9f80cc;
   --quote-ink: #e1d2f4;
   --quote-surface: #2e2348;
-  --table-head: #342750;
+  --table-head: #3a2b54;
+  --table-stripe: #2d2347;
+  --table-shadow: rgb(8 4 17 / 48%);
   --code-surface: #38294f;
   --footer-surface: #221a37;
   --focus-ring: #e7c2ff;
@@ -104,11 +108,34 @@ button, input, select { font: inherit; }
 .prose h2 { margin-top: 2rem; font-size: 1.5rem; line-height: 1.4; }
 .prose h3 { margin-top: 1.5rem; font-size: 1.2rem; line-height: 1.5; }
 .prose ul, .prose ol { padding-inline-start: 1.6em; }
-.prose blockquote { border-left: 3px solid var(--quote-border); margin-inline: 0; padding: .7rem 1rem; background: var(--quote-surface); color: var(--quote-ink); }
+.prose blockquote { border-left: 3px solid var(--quote-border); border-radius: 12px; margin-inline: 0; padding: .7rem 1rem; background: var(--quote-surface); color: var(--quote-ink); }
 .prose img { display: block; max-width: 100%; height: auto; }
-.prose table { display: block; overflow: auto; border-collapse: collapse; background: var(--pale); }
-.prose td, .prose th { border: 1px solid var(--line); padding: .55rem .75rem; vertical-align: top; text-align: start; min-width: 5rem; }
-.prose th { background: var(--table-head); }
+.prose table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--pale);
+  box-shadow: 0 6px 18px -4px var(--table-shadow);
+}
+.prose td, .prose th { border: 0; padding: .55rem .75rem; vertical-align: top; text-align: start; min-width: 5rem; }
+.prose thead {
+  position: relative;
+  z-index: 1;
+  background: var(--table-head);
+  box-shadow: 0 4px 8px -3px var(--table-shadow);
+}
+.prose thead th {
+  font-weight: 750;
+  text-align: center;
+  vertical-align: middle;
+  text-shadow: 0 1px 2px var(--table-shadow);
+}
+.prose tbody > tr:nth-child(even) { background: var(--table-stripe); }
 .prose code { background: var(--code-surface); padding: .12em .28em; border-radius: .2em; }
 .prose pre { background: var(--pale); overflow-x: auto; padding: .8rem; }
 .prose hr { border: 0; border-top: 1px solid var(--line); }
