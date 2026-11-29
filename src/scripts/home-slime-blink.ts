@@ -30,11 +30,9 @@ function between([min, max]: readonly [number, number]) {
 type Slime = {
   rig: HTMLElement;
   scene: HTMLElement | null;
-  eyes: HTMLElement;
-  wink: HTMLElement;
-  // The face the slime wears when it is not blinking; whatever the markup shipped with.
-  resting: HTMLElement;
-  other: HTMLElement;
+  // The resting state is whichever set of face parts the markup shipped visible.
+  resting: HTMLElement[];
+  other: HTMLElement[];
   inView: boolean;
   settled: boolean;
   running: boolean;
@@ -46,8 +44,8 @@ type Slime = {
 function showFace(slime: Slime, face: 'resting' | 'blink') {
   const hidden = face === 'blink' ? slime.resting : slime.other;
   const shown = face === 'blink' ? slime.other : slime.resting;
-  hidden.removeAttribute('data-visible');
-  shown.setAttribute('data-visible', '');
+  for (const part of hidden) part.removeAttribute('data-visible');
+  for (const part of shown) part.setAttribute('data-visible', '');
 }
 
 export function mountSlimeBlink(hero: HTMLElement): () => void {
@@ -56,18 +54,16 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
   // portrait get the same pattern.
   const perScene = new Map<Element, number>();
   for (const rig of hero.querySelectorAll<HTMLElement>('[data-rig]')) {
-    const eyes = rig.querySelector<HTMLElement>('[data-face="eyes"]');
-    const wink = rig.querySelector<HTMLElement>('[data-face="wink"]');
-    if (!eyes || !wink) continue;
+    const eyes = [...rig.querySelectorAll<HTMLElement>('[data-face="eyes"]')];
+    const wink = [...rig.querySelectorAll<HTMLElement>('[data-face="wink"]')];
+    if (!eyes.length || !wink.length) continue;
     const scene = rig.closest('.home-key-art');
     const index = perScene.get(scene ?? hero) ?? 0;
     perScene.set(scene ?? hero, index + 1);
-    const winking = wink.hasAttribute('data-visible');
+    const winking = wink.some(part => part.hasAttribute('data-visible'));
     slimes.push({
       rig,
       scene,
-      eyes,
-      wink,
       resting: winking ? wink : eyes,
       other: winking ? eyes : wink,
       inView: false,

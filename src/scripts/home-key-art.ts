@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { mountBeatrixHair } from './home-beatrix-hair';
 import { revealHomeGraphics, takePreparedHomeMedia } from './home-media';
 import { mountHomeParallax } from './home-parallax';
 import { mountSlimeBlink } from './home-slime-blink';
@@ -26,6 +27,7 @@ let unmountJelly: (() => void) | undefined;
 let unmountTwitch: (() => void) | undefined;
 let unmountDrip: (() => void) | undefined;
 let unmountVoice: (() => void) | undefined;
+let unmountHair: (() => void) | undefined;
 
 function stopKeyArtEntrance() {
   entrance?.revert();
@@ -79,6 +81,17 @@ function startParallax() {
 function stopParallax() {
   unmountParallax?.();
   unmountParallax = undefined;
+}
+
+function startHair() {
+  if (mountedHero?.querySelector('.home-key-art[data-entrance]') && !reducedMotion.matches && !unmountHair) {
+    unmountHair = mountBeatrixHair(mountedHero);
+  }
+}
+
+function stopHair() {
+  unmountHair?.();
+  unmountHair = undefined;
 }
 
 function startBlink() {
@@ -184,6 +197,7 @@ function finishKeyArtLoad(hero: HTMLElement, loaded: boolean, voices: VoiceLibra
     playKeyArtEntrance(scenes);
   }
   revealHomeGraphics(hero);
+  startHair();
   startBlink();
   startJelly();
   startTwitch();
@@ -220,6 +234,7 @@ document.addEventListener('astro:before-swap', () => {
   mountedHero = undefined;
   stopKeyArtEntrance();
   stopParallax();
+  stopHair();
   stopBlink();
   stopJelly();
   stopTwitch();
@@ -233,10 +248,12 @@ reducedMotion.addEventListener('change', ({ matches }) => {
   if (matches) {
     stopKeyArtEntrance();
     stopParallax();
+    stopHair();
     for (const scene of mountedHero?.querySelectorAll<HTMLElement>('.home-key-art[data-entrance="playing"]') ?? []) {
       scene.dataset.entrance = 'settled';
     }
   } else {
     startParallax();
+    startHair();
   }
 });

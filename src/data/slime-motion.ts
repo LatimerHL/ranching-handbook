@@ -45,7 +45,84 @@ export type PartMotion = {
   clip?: number;
 };
 
+export type BeatrixStrandCurve = {
+  // Centerline from root to tip in the cropped asset, monotonic along the given axis.
+  points: readonly (readonly [number, number])[];
+  axis: 'x' | 'y';
+  anchoredLength: number;
+  angle: number;
+  pad: number;
+  sway?: { joint: readonly [number, number]; angle: number; offset: number };
+};
+
+// Broad bangs use a normalized bend line. Thin curved strands follow their painted centerline.
+export type BeatrixTipMotion = {
+  part: string;
+  lag: number;
+  driver?: string;
+} & ({ from: readonly [number, number]; to: readonly [number, number]; travel: number } | { curve: BeatrixStrandCurve });
+
+export const beatrixTipMotions: readonly BeatrixTipMotion[] = [
+  {
+    part: 'tuft', lag: 440,
+    curve: {
+      axis: 'x', anchoredLength: 21, angle: 12, pad: 13,
+      points: [[57, 48], [50, 40], [40, 34], [29, 28], [18, 21], [8, 13], [0, 5]],
+    },
+  },
+  {
+    part: 'left-fringe', lag: 580, driver: 'left-bangs',
+    curve: {
+      axis: 'x', anchoredLength: 42, angle: 13, pad: 22,
+      points: [[113, 3], [109, 18], [100, 36], [85, 52], [65, 64], [41, 72], [25, 74], [12, 72], [0, 68]],
+      sway: { joint: [238, 94], angle: 2.1, offset: -1080 },
+    },
+  },
+  { part: 'left-bangs', from: [0.27, 0.43], to: [0.13, 0.985], travel: 0.104, lag: 500 },
+  { part: 'right-bangs', from: [0.60, 0.55], to: [0.98, 0.97], travel: 0.08, lag: 430 },
+  {
+    part: 'left-outer-strand', lag: 620, driver: 'left-side-lock',
+    curve: {
+      axis: 'y', anchoredLength: 32, angle: 11, pad: 22,
+      points: [[66, 0], [50, 8], [32, 23], [17, 44], [8, 69], [4, 94], [4, 107], [7, 122]],
+      sway: { joint: [173, 73], angle: 2.4, offset: -1460 },
+    },
+  },
+  {
+    part: 'right-flyaway', lag: 520, driver: 'right-bangs',
+    curve: {
+      axis: 'x', anchoredLength: 33, angle: 12, pad: 13,
+      points: [[0, 0], [10, 12], [22, 24], [34, 42], [45, 57], [54, 62], [63, 64]],
+    },
+  },
+];
+
+const leftBangsSway: PartMotion = {
+  part: 'left-bangs', kind: 'sway', angle: 3.8, period: 4400, offset: -470, origin: [222 / 760, 59 / 1124],
+};
+
+const rightBangsSway: PartMotion = {
+  part: 'right-bangs', kind: 'sway', angle: 2.1, period: 4400, offset: -230, origin: [233 / 760, 59 / 1124],
+};
+
+const leftSideLockSway: PartMotion = {
+  part: 'left-side-lock', kind: 'sway', angle: 2.4, period: 4400, offset: -550, origin: [206 / 760, 57 / 1124],
+};
+
 export const partMotions: Record<string, PartMotion[]> = {
+  'beatrix.webp': [
+    { part: 'tuft', kind: 'sway', angle: 14, period: 4400, offset: -730, origin: [215 / 760, 55 / 1124] },
+    leftBangsSway,
+    // The fringe meets the bang above its bend, so both roots can use the same pivot and swing.
+    { ...leftBangsSway, part: 'left-fringe' },
+    { ...leftBangsSway, part: 'left-bangs-shadow', angle: 2.7 },
+    rightBangsSway,
+    // This pivot sits below the shadow, so reversing the angle keeps its upper edge moving with the bang.
+    { ...rightBangsSway, part: 'right-bangs-shadow', angle: -rightBangsSway.angle, origin: [299 / 760, 195 / 1124] },
+    leftSideLockSway,
+    { ...leftSideLockSway, part: 'left-outer-strand' },
+    { part: 'ponytail', kind: 'sway', angle: 2.6, period: 4400, offset: 0, origin: [157 / 760, 95 / 1124] },
+  ],
   'foreground/slimes/batty-slime.webp': [
     // The wings are a pair: opposite signs lift both tips at once and drop them together. wing1 turns on
     // the corner at its bottom right -- where the redrawn blade tucks under the body -- so the whole blade

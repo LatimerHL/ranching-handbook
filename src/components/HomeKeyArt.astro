@@ -4,7 +4,7 @@ import landscape from '../data/home-scene.json';
 import portrait from '../data/home-scene-portrait.json';
 import { slimeRigs } from '../data/slime-parts';
 import { slimePivots } from '../data/slime-pivots';
-import { partMotions, bodySway, type PartMotion } from '../data/slime-motion';
+import { beatrixTipMotions, partMotions, bodySway, type PartMotion } from '../data/slime-motion';
 import { slimeVoices } from '../data/slime-voice';
 import HomeLightAccents from './HomeLightAccents.astro';
 import LoadingIndicator from './LoadingIndicator.astro';
@@ -48,8 +48,10 @@ const faceLayers = ['eyes', 'wink'] as const;
 // so the stylesheet can run one keyframe pair for every part.
 const motionOf = (motions: PartMotion[] | undefined, part: string) =>
   motions?.find(motion => motion.part === part);
-const motionStyle = (motion: PartMotion | undefined) => motion === undefined ? undefined : {
-  'transform-origin': `${(motion.origin[0] * 100).toFixed(2)}% ${(motion.origin[1] * 100).toFixed(2)}%`,
+const motionStyle = (motion: PartMotion | undefined, crop?: Rect, canvas?: Dimensions) => motion === undefined ? undefined : {
+  'transform-origin': crop && canvas
+    ? `${percent(motion.origin[0] * canvas.width - crop.x, crop.width)} ${percent(motion.origin[1] * canvas.height - crop.y, crop.height)}`
+    : `${(motion.origin[0] * 100).toFixed(2)}% ${(motion.origin[1] * 100).toFixed(2)}%`,
   '--swing': `${motion.angle}deg`,
   ...(motion.turn === undefined ? {} : { '--turn': `${motion.turn}deg` }),
   // A wing that turns edge-on narrows; stretching it along the hinge keeps the span, which is what the
@@ -248,23 +250,69 @@ for (const { orientation, scene } of scenes) {
                     <span class="home-key-art-jelly" style={jellyStyle}>
                       {rig.layers.map(part => {
                         const motion = motionOf(motions, part);
+                        const face = rig.faceParts?.[part];
+                        const tip = rig.item === 'beatrix' ? beatrixTipMotions.find(tip => tip.part === part) : undefined;
                         const fold = motion?.fold;
                         const clip = motion?.clip;
+                        const crop = rig.frames?.parts[part];
+                        const canvas = rig.frames?.canvas;
+                        const body = rig.frames?.parts.body;
+                        const swingStyle = motionStyle(motion, crop, canvas);
+                        if (rig.item === 'beatrix' && part === 'right-bangs-shadow' && crop && canvas && body) {
+                          const shadow = { ...crop, x: crop.x - body.x, y: crop.y - body.y };
+                          return (
+                            <span class="home-key-art-part"
+                              style={{ ...position(body, canvas), mask: `url("${partSrc(rig.item, 'body')}") 0 0 / 100% 100% no-repeat` }}>
+                              <span class="home-key-art-part home-key-art-bang-shadow" data-motion={motion?.kind}
+                                style={{ ...position(shadow, body), ...swingStyle }}>
+                                <img class="home-key-art-part" data-part={part}
+                                  src={partSrc(rig.item, part)} alt="" width={crop.width} height={crop.height} decoding="async" />
+                                <canvas class="home-key-art-part" data-tip-canvas hidden width={crop.width} height={crop.height} />
+                              </span>
+                            </span>
+                          );
+                        }
+                        if (tip && crop && canvas) {
+                          const pad = 'curve' in tip ? tip.curve.pad : Math.ceil(Math.max(crop.width, crop.height) * tip.travel) + 2;
+                          const tipFrame = { x: -pad, y: -pad, width: crop.width + 2 * pad, height: crop.height + 2 * pad };
+                          const sway = 'curve' in tip ? tip.curve.sway : undefined;
+                          // Swing about the painted joint inside the attachment's rotation.
+                          const ownMotion: PartMotion | undefined = sway && motion ? {
+                            ...motion, angle: sway.angle, offset: sway.offset,
+                            origin: [sway.joint[0] / canvas.width, sway.joint[1] / canvas.height],
+                          } : undefined;
+                          return (
+                            <span class:list={['home-key-art-part', { 'home-key-art-flyaway': part === 'right-flyaway' }]}
+                              data-motion={motion?.kind}
+                              style={{ ...position(crop, canvas), ...swingStyle }}>
+                              <span class="home-key-art-part" data-motion={ownMotion?.kind} style={motionStyle(ownMotion, crop, canvas)}>
+                                <img class="home-key-art-part" data-part={part} data-tip-motion
+                                  src={partSrc(rig.item, part)} alt="" width={crop.width} height={crop.height} decoding="async" />
+                                <canvas class="home-key-art-part" data-tip-canvas data-tip-pad={pad} hidden
+                                  width={tipFrame.width} height={tipFrame.height} style={position(tipFrame, crop)} />
+                              </span>
+                            </span>
+                          );
+                        }
                         return (
                           <>
                             <img
-                              class="home-key-art-part"
+                              class:list={['home-key-art-part', { 'home-key-art-face': face !== undefined }]}
                               data-part={part}
+                              data-face={face}
+                              data-visible={face === (rig.face ?? 'eyes') ? '' : undefined}
                               data-motion={motion?.kind}
                               data-fold-base={fold === undefined ? undefined : fold.side}
                               data-hidden={rig.hidden?.includes(part) ? '' : undefined}
-                              style={clip === undefined
-                                ? (fold === undefined ? motionStyle(motion) : { ...motionStyle(motion), '--fold-x': `${(fold.at * 100).toFixed(2)}%` })
-                                : clipBase(clip)}
+                              style={{
+                                ...(crop && canvas ? position(crop, canvas) : {}),
+                                ...(clip === undefined ? swingStyle : clipBase(clip)),
+                                '--fold-x': fold === undefined ? undefined : percent(fold.at, 1),
+                              }}
                               src={partSrc(rig.item, part)}
                               alt=""
-                              width={Math.round(piece.width)}
-                              height={Math.round(piece.height)}
+                              width={crop?.width ?? Math.round(piece.width)}
+                              height={crop?.height ?? Math.round(piece.height)}
                               decoding="async"
                             />
                             {/* A `clip` part is the same art twice: the top half exactly as painted, and the
@@ -305,7 +353,7 @@ for (const { orientation, scene } of scenes) {
                           A face is painted on the body, so it takes the body's own motion: if the body
                           sags, the eyes have to sag with it instead of floating off the surface. A body
                           split by `clip` keeps its head still, so its face keeps still too. */}
-                      {faceLayers.map(face => {
+                      {rig.face !== false && !rig.faceParts && faceLayers.map(face => {
                         const bodyMotion = motionOf(motions, 'body');
                         const faceMotion = bodyMotion?.clip === undefined ? bodyMotion : undefined;
                         return (
@@ -572,6 +620,14 @@ for (const { orientation, scene } of scenes) {
      layer has decoded the whole rig stays out, and then it appears in one piece. */
   .home-key-art-rig[data-rig-pending] { visibility: hidden; }
   .home-key-art-rig .home-key-art-part { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .home-key-art-flyaway { transform-origin: 0 0; transform: skewX(5deg); }
+  /* Soften the exposed lower edge and carry the shadow all the way to the cheek on the right. */
+  .home-key-art-bang-shadow {
+    --swing-start: 5deg;
+    mask-image: linear-gradient(200deg, #000 64%, transparent 72%),
+                linear-gradient(to right, transparent 67%, #000 80%);
+  }
+  .home-key-art-part[data-tip-active] { visibility: hidden; }
   /* The resting face is the only one painted; the other stays decoded underneath, ready to swap in. */
   .home-key-art-face:not([data-visible]) { opacity: 0; }
   /* Parts a rig keeps tucked away (the ringtail's tongue) are decoded and stacked, but unpainted
@@ -677,7 +733,7 @@ for (const { orientation, scene } of scenes) {
     animation: key-art-part-fold var(--motion-duration, 2400ms) cubic-bezier(.45, 0, .55, 1) var(--motion-delay, 0ms) infinite;
   }
   @keyframes key-art-part-sway {
-    0%, 100% { rotate: calc(var(--swing, 6deg) * -1); }
+    0%, 100% { rotate: var(--swing-start, calc(var(--swing, 6deg) * -1)); }
     50% { rotate: var(--swing, 6deg); }
   }
   /* Shearing the silhouette from a high origin leans the bottom sideways without moving the top, which
