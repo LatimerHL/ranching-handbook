@@ -10,6 +10,7 @@
   --quote-ink: #444e3e;
   --quote-surface: #e9eddf;
   --table-head: #e2e8d8;
+  --table-head-shadow: rgb(39 44 34 / 20%);
   --table-stripe: #f1f1e7;
   --prose-shadow: rgb(39 44 34 / 16%);
   --code-surface: #eceee3;
@@ -31,6 +32,7 @@
   --quote-ink: #e1d2f4;
   --quote-surface: #2e2348;
   --table-head: #3a2b54;
+  --table-head-shadow: rgb(8 4 17 / 58%);
   --table-stripe: #2d2347;
   --prose-shadow: rgb(8 4 17 / 48%);
   --code-surface: #38294f;
@@ -123,12 +125,7 @@ button, input, select { font: inherit; }
   background: var(--pale);
 }
 .prose td, .prose th { border: 0; padding: .55rem .75rem; vertical-align: top; text-align: start; min-width: 5rem; }
-.prose thead {
-  position: relative;
-  z-index: 1;
-  background: var(--table-head);
-  box-shadow: 0 4px 8px -3px var(--prose-shadow);
-}
+.prose thead { background: var(--table-head); }
 .prose thead th {
   font-weight: 750;
   text-align: center;
@@ -136,6 +133,9 @@ button, input, select { font: inherit; }
   text-shadow: 0 1px 2px var(--prose-shadow);
 }
 .prose tbody > tr:nth-child(even) { background: var(--table-stripe); }
+.prose thead + tbody > tr:first-child {
+  background: linear-gradient(var(--table-head-shadow), transparent) top / 100% 10px no-repeat;
+}
 .prose code { background: var(--code-surface); padding: .12em .28em; border-radius: .2em; }
 .prose pre { background: var(--pale); overflow-x: auto; padding: .8rem; }
 .prose hr { border: 0; border-top: 1px solid var(--line); }
