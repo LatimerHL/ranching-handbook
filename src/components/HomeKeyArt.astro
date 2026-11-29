@@ -290,6 +290,15 @@ for (const { orientation, scene } of scenes) {
                             </span>
                           );
                         }
+                        if (part === rig.tongue) {
+                          return (
+                            <span class="home-key-art-part home-key-art-tongue-window">
+                              <img class="home-key-art-part" data-part={part} data-tongue
+                                src={partSrc(rig.item, part)} alt="" width={Math.round(piece.width)}
+                                height={Math.round(piece.height)} decoding="async" />
+                            </span>
+                          );
+                        }
                         return (
                           <>
                             <img
@@ -298,8 +307,8 @@ for (const { orientation, scene } of scenes) {
                               data-face={face}
                               data-visible={face === (rig.face ?? 'eyes') ? '' : undefined}
                               data-motion={motion?.kind}
+                              data-poke-motion={motion?.poke ? '' : undefined}
                               data-fold-base={fold === undefined ? undefined : fold.side}
-                              data-hidden={rig.hidden?.includes(part) ? '' : undefined}
                               style={{
                                 ...(crop && canvas ? position(crop, canvas) : {}),
                                 ...(clip === undefined ? swingStyle : clipBase(clip)),
@@ -334,6 +343,7 @@ for (const { orientation, scene } of scenes) {
                                 class="home-key-art-part home-key-art-fold"
                                 data-fold={fold.side}
                                 data-fold-of={part}
+                                data-poke-motion={motion?.poke ? '' : undefined}
                                 style={foldStyle(fold, motion)}
                                 src={partSrc(rig.item, part)}
                                 alt=""
@@ -404,6 +414,11 @@ for (const { orientation, scene } of scenes) {
                             height={Math.round(piece.height)}
                             decoding="async"
                           />
+                          {piece.file === 'background-slimes/sea-hen.webp' && (
+                            <img class="home-key-art-face home-key-art-face-cover" data-face="wink"
+                              src={assets + 'background-slimes/sea-hen-wink-cover.webp'} alt=""
+                              width="185" height="139" decoding="async" />
+                          )}
                         </span>
                       </span>
                     )}
@@ -624,9 +639,14 @@ for (const { orientation, scene } of scenes) {
   .home-key-art-part[data-tip-active] { visibility: hidden; }
   /* The resting face is the only one painted; the other stays decoded underneath, ready to swap in. */
   .home-key-art-face:not([data-visible]) { opacity: 0; }
-  /* Parts a rig keeps tucked away (the ringtail's tongue) are decoded and stacked, but unpainted
-     until something marks them visible. */
-  .home-key-art-part[data-hidden]:not([data-visible]) { opacity: 0; }
+  .home-key-art-face-cover { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* The clip stays on the lip line while the tongue slides underneath it. */
+  .home-key-art-tongue-window {
+    clip-path: polygon(35.42% 46.35%, 47% 46.35%, 47% 70%, 29.47% 70%, 29.47% 62.5%,
+      30.41% 61.46%, 31.66% 58.33%, 31.97% 55.73%, 32.60% 53.65%, 34.17% 51.04%, 35.42% 48.96%);
+    pointer-events: none;
+  }
+  .home-key-art-tongue-window > [data-tongue] { translate: -7% -11%; }
   .home-key-art-tint { mask: var(--sprite) center / 100% 100% no-repeat; }
   .home-key-art-ray { position: absolute; transform-origin: var(--ray-x) var(--ray-y); }
   .home-key-art-ray > .home-key-art-piece { inset: 0; width: 100%; height: 100%; }

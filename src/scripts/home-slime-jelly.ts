@@ -30,9 +30,50 @@ const shake = [
 ];
 const shakeMs = 320;
 
+function playPartReaction(piece: Element): () => void {
+  const tracks = [...piece.querySelectorAll('[data-poke-motion]')]
+    .flatMap(part => part.getAnimations())
+    .flatMap(animation => {
+      const period = animation.effect?.getTiming().duration;
+      return animation.playState === 'running' && typeof period === 'number'
+        ? [{ animation, period, rate: animation.playbackRate }]
+        : [];
+    });
+
+  // Add extra cycles to the existing animation while keeping its current pose. The sine-squared
+  // boost starts and ends at the idle speed.
+  const extraCycles = piece.matches('[data-rig="flutter"]') ? 2 : 1;
+  let frame = 0;
+  const start = performance.now();
+  const speedUp = (now: number) => {
+    const progress = Math.min(1, Math.max(0, (now - start) / settleMs));
+    const boost = Math.sin(Math.PI * progress) ** 2;
+    for (const { animation, period, rate } of tracks) {
+      animation.updatePlaybackRate(rate + (2 * period * extraCycles / settleMs) * boost);
+    }
+    if (progress < 1) frame = requestAnimationFrame(speedUp);
+  };
+  if (tracks.length) frame = requestAnimationFrame(speedUp);
+
+  const tongue = piece.querySelector('[data-tongue]');
+  const restingTongue = tongue && getComputedStyle(tongue).translate;
+  const tongueAnimation = tongue?.animate([
+    { translate: restingTongue, easing: 'ease-out' },
+    { translate: '0% 0%', offset: 90 / settleMs },
+    { translate: '0% 0%', offset: 500 / settleMs, easing: 'ease-in' },
+    { translate: restingTongue },
+  ], { duration: settleMs });
+
+  return () => {
+    cancelAnimationFrame(frame);
+    for (const { animation, rate } of tracks) animation.updatePlaybackRate(rate);
+    tongueAnimation?.cancel();
+  };
+}
+
 export function mountSlimeJelly(hero: HTMLElement): () => void {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const running = new Map<Element, Animation>();
+  const running = new Map<Element, () => void>();
 
   const onClick = (event: MouseEvent) => {
     if (reducedMotion.matches) return;
@@ -48,25 +89,37 @@ export function mountSlimeJelly(hero: HTMLElement): () => void {
     const body = piece.querySelector<HTMLElement>('.home-key-art-jelly');
     if (!body) return;
 
-    const animation = piece.hasAttribute('data-poke-rotate')
+    const pickup = piece.hasAttribute('data-poke-rotate');
+    const animation = pickup
       ? body.animate(shake, { duration: shakeMs, easing: 'ease-in-out' })
       : body.animate(settle, { duration: settleMs, easing: 'linear' });
-    running.set(body, animation);
+    const stopReaction = pickup ? undefined : playPartReaction(piece);
     hold(piece, 'jelly');
     const done = () => {
+      if (running.get(body) !== cancel) return;
+      running.delete(body);
+      stopReaction?.();
       release(piece, 'jelly');
-      if (running.get(body) === animation) running.delete(body);
     };
-    // `finished` rejects when the animation is cancelled, and the unmount path cancels them all.
+    const cancel = () => {
+      animation.cancel();
+      done();
+    };
+    running.set(body, cancel);
     animation.addEventListener('finish', done);
     animation.addEventListener('cancel', done);
   };
 
+  const stopAll = () => running.forEach(cancel => cancel());
+  const onMotionChange = () => {
+    if (reducedMotion.matches) stopAll();
+  };
   hero.addEventListener('click', onClick);
+  reducedMotion.addEventListener('change', onMotionChange);
 
   return () => {
     hero.removeEventListener('click', onClick);
-    running.forEach(animation => animation.cancel());
-    running.clear();
+    reducedMotion.removeEventListener('change', onMotionChange);
+    stopAll();
   };
 }

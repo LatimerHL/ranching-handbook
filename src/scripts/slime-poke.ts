@@ -1,11 +1,8 @@
-// A poke is one gesture with two effects: the wobble and the answer. While either of them is still
-// running, further pokes at the same piece are ignored -- a slime that is mid-wobble or mid-sentence
-// does not restart itself. Other slimes are unaffected, so two answers can still overlap.
+// A click can start several effects on the same piece. The piece stays busy until its effects
+// finish, while other pieces can react independently.
 //
-// Both effects install their own click listener on the same hero element, and both look at the same
-// click event. The decision is therefore taken once per event: the first listener to look records
-// whether the piece was busy, and the second reads that answer instead of measuring again after its
-// sibling has already claimed the piece (which would make the two effects block each other forever).
+// The effects share a decision for each click. The first listener records whether the piece was
+// busy, and the rest read that same answer even after one effect has claimed the piece.
 const held = new WeakMap<Element, Set<string>>();
 const decided = new WeakMap<Event, boolean>();
 
@@ -16,7 +13,7 @@ function pokeTarget(piece: Element): Element {
   return piece.closest('.home-hero')?.querySelector(`[data-poke-rotate][data-piece-id="${CSS.escape(id)}"]`) ?? piece;
 }
 
-/** Claim a piece for one of its effects (`jelly`, `voice`) until that effect finishes. */
+/** Claim a piece for one of its effects until that effect finishes. */
 export function hold(piece: Element, effect: string): void {
   const target = pokeTarget(piece);
   const effects = held.get(target) ?? new Set<string>();
@@ -30,8 +27,7 @@ export function release(piece: Element, effect: string): void {
 }
 
 /**
- * True when this click landed on a piece whose wobble or answer has not finished yet. The answer is
- * stored against the event, so the wobble and the answer agree on it within one click.
+ * True when the piece was busy before this click. Each effect gets the same answer.
  */
 export function blocked(event: Event, piece: Element): boolean {
   let value = decided.get(event);

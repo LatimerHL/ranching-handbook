@@ -1,42 +1,36 @@
-// Every so often a slime flicks one ear. Never both at once -- that would read as a twitch of the
-// whole head rather than a shrug -- and never on a fixed beat, so the scene keeps a little surprise
-// in it.
-//
-// The ears carry their pivot and swing as custom properties (see `src/data/slime-motion.ts`); the
-// flick reuses the same pivot as the resting sway and only lifts further and snaps back, which is
-// what an ear does when a fly lands on it. Ears are the only parts without a stylesheet animation,
-// so the script is the sole owner of their `rotate` and needs no arbitration.
-// The scheduler keeps one timer per slime instead of one per ear: the choice of ear is made at the
-// moment of the flick, so the pair never fires together.
+// Batty and ringtail flick one ear at irregular intervals and both ears on a click.
+import { blocked } from './slime-poke';
+
 const firstDelayMs = 2600;
 const gapMs: [number, number] = [4200, 9000];
 const flickMs = 520;
+const ringtailClickStrength = 2.5;
 const ease = 'cubic-bezier(.3, .7, .4, 1)';
 
 const between = ([min, max]: [number, number]) => min + Math.random() * (max - min);
 
-/** Reads the swing the stylesheet would use, so the script and the CSS agree on the size. */
-const swingOf = (ear: HTMLElement) => {
-  const value = parseFloat(getComputedStyle(ear).getPropertyValue('--swing'));
-  return Number.isFinite(value) ? value : 10;
-};
-
 export function mountSlimeTwitch(hero: HTMLElement): () => void {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const timers = new Set<number>();
-  const running = new Set<Animation>();
+  const running = new Map<HTMLElement, Animation>();
 
-  const flick = (ear: HTMLElement) => {
-    const angle = swingOf(ear);
+  const flick = (ear: HTMLElement, strength = 1) => {
+    const style = getComputedStyle(ear);
+    const swing = parseFloat(style.getPropertyValue('--swing'));
+    const angle = (Number.isFinite(swing) ? swing : 10) * strength;
+    const start = style.rotate === 'none' ? '0deg' : style.rotate;
+    running.get(ear)?.cancel();
     const animation = ear.animate([
-      { rotate: '0deg', offset: 0, easing: ease },
+      { rotate: start, offset: 0, easing: ease },
       { rotate: `${-angle}deg`, offset: 0.18, easing: ease },
       { rotate: `${angle * 0.45}deg`, offset: 0.46, easing: ease },
       { rotate: `${-angle * 0.2}deg`, offset: 0.7, easing: ease },
       { rotate: '0deg', offset: 1 },
     ], { duration: flickMs, easing: 'linear' });
-    running.add(animation);
-    const done = () => running.delete(animation);
+    running.set(ear, animation);
+    const done = () => {
+      if (running.get(ear) === animation) running.delete(ear);
+    };
     animation.addEventListener('finish', done);
     animation.addEventListener('cancel', done);
   };
@@ -50,7 +44,7 @@ export function mountSlimeTwitch(hero: HTMLElement): () => void {
       const scene = owner.closest('.home-key-art');
       const skipped = reducedMotion.matches
         || document.visibilityState !== 'visible'
-        || !ears.length
+        || ears.some(ear => running.has(ear))
         || !scene
         || getComputedStyle(scene).visibility !== 'visible';
       if (!skipped) flick(ears[Math.floor(Math.random() * ears.length)]);
@@ -71,11 +65,31 @@ export function mountSlimeTwitch(hero: HTMLElement): () => void {
 
   groups.forEach((ears, piece) => schedule(ears, piece, firstDelayMs + between([0, gapMs[1]])));
 
-  return () => {
-    timers.forEach(id => window.clearTimeout(id));
-    timers.clear();
+  const onClick = (event: MouseEvent) => {
+    if (reducedMotion.matches || hero.hasAttribute('data-loading') || !(event.target instanceof Element)) return;
+    const piece = event.target.closest<HTMLElement>('.home-key-art-piece');
+    const ears = piece && groups.get(piece);
+    if (!piece || !ears || blocked(event, piece)) return;
+    const strength = piece.dataset.rig === 'ringtail' ? ringtailClickStrength : 1;
+    for (const ear of ears) flick(ear, strength);
+  };
+
+  const stopFlicks = () => {
     running.forEach(animation => animation.cancel());
     running.clear();
+  };
+  const onMotionChange = () => {
+    if (reducedMotion.matches) stopFlicks();
+  };
+  hero.addEventListener('click', onClick);
+  reducedMotion.addEventListener('change', onMotionChange);
+
+  return () => {
+    hero.removeEventListener('click', onClick);
+    reducedMotion.removeEventListener('change', onMotionChange);
+    timers.forEach(id => window.clearTimeout(id));
+    timers.clear();
+    stopFlicks();
     groups.clear();
   };
 }

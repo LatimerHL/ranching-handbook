@@ -12,12 +12,8 @@ export type SlimeRig = {
   item: string;
   /** Layer file stems, bottom to top, without the face layers. */
   layers: string[];
-  /**
-   * Layers that stay in the document but out of sight until something animates them in. A rig's
-   * layers are still drawn in the order above, so a hidden layer keeps its place in the stack: the
-   * ringtail's tongue is tucked behind its lips and only slides out when the mouth opens.
-   */
-  hidden?: string[];
+  /** Tongue layer, painted behind the muzzle and clipped at the mouth. */
+  tongue?: string;
   /** Face state shown at rest. Defaults to `eyes`; false omits the default face pair. */
   face?: 'eyes' | 'wink' | false;
   /** Parts in `layers` that show together in each face state. */
@@ -82,7 +78,7 @@ export const slimeRigs: Record<string, SlimeRig> = {
     // have to paint over the tongue so it can be drawn out from under them, and the tongue itself
     // stays retracted until the mouth opens, which is why the flat face shows no tongue.
     layers: ['tail', 'ear_left', 'ear_top', 'body', 'nose', 'muzzle'],
-    hidden: ['nose'],
+    tongue: 'nose',
   },
   'foreground/slimes/batty-slime.webp': {
     item: 'batty',

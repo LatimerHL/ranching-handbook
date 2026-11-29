@@ -2,6 +2,8 @@
 // cheapest thing that keeps them from reading as stickers: the lids drop for about a tenth of a
 // second, at irregular intervals, and every so often the slime blinks twice in a row.
 
+import { blocked, hold, release } from './slime-poke';
+
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // How long the lids stay down. A real blink is over in well under a fifth of a second; slower than
@@ -10,6 +12,8 @@ const closedMs = 110;
 // Rest between the halves of a double blink: far enough apart to be seen as two, close enough to
 // read as one gesture.
 const doubleGapMs = [140, 230] as const;
+const pokeGapMs = 120;
+const reopenMs = 75;
 // Chance that a blink is followed by a second one.
 const doubleChance = 0.28;
 // Time to the first blink, counted from the moment the rig is allowed to blink at all.
@@ -36,6 +40,7 @@ type Slime = {
   inView: boolean;
   settled: boolean;
   running: boolean;
+  poked: boolean;
   // Offset added to the first delay so the slimes of a scene never start in step.
   phase: number;
   timer: number | undefined;
@@ -53,10 +58,10 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
   // The first blink of each scene is spaced out; the count restarts per scene so landscape and
   // portrait get the same pattern.
   const perScene = new Map<Element, number>();
-  for (const rig of hero.querySelectorAll<HTMLElement>('[data-rig]')) {
+  for (const rig of hero.querySelectorAll<HTMLElement>('[data-rig], [data-jelly]')) {
     const eyes = [...rig.querySelectorAll<HTMLElement>('[data-face="eyes"]')];
     const wink = [...rig.querySelectorAll<HTMLElement>('[data-face="wink"]')];
-    if (!eyes.length || !wink.length) continue;
+    if (!wink.length) continue;
     const scene = rig.closest('.home-key-art');
     const index = perScene.get(scene ?? hero) ?? 0;
     perScene.set(scene ?? hero, index + 1);
@@ -69,11 +74,19 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
       inView: false,
       settled: false,
       running: false,
+      poked: false,
       phase: index * staggerMs,
       timer: undefined,
     });
   }
   if (!slimes.length) return () => {};
+  const byRig = new Map<Element, Slime>(slimes.map(slime => [slime.rig, slime]));
+
+  const endPoke = (slime: Slime) => {
+    if (!slime.poked) return;
+    slime.poked = false;
+    release(slime.rig, 'blink');
+  };
 
   const clear = (slime: Slime) => {
     if (slime.timer !== undefined) {
@@ -81,6 +94,7 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
       slime.timer = undefined;
     }
     showFace(slime, 'resting');
+    endPoke(slime);
   };
 
   const later = (slime: Slime, delay: number, run: () => void) => {
@@ -117,6 +131,27 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
     });
   };
 
+  const onClick = (event: MouseEvent) => {
+    if (hero.hasAttribute('data-loading') || !(event.target instanceof Element)) return;
+    const rig = event.target.closest<HTMLElement>('[data-jelly]');
+    const slime = rig && byRig.get(rig);
+    if (!slime || blocked(event, slime.rig)) return;
+
+    const alreadyClosed = slime.other.some(part => part.hasAttribute('data-visible'));
+    clear(slime);
+    slime.poked = true;
+    hold(slime.rig, 'blink');
+    const twice = () => blinkOnce(slime, () => {
+      later(slime, pokeGapMs, () => blinkOnce(slime, () => {
+        endPoke(slime);
+        if (slime.running) rest(slime, between(idleMs) + between(restAfterDoubleMs));
+      }));
+    });
+    // Give an idle blink time to open before the two click blinks begin.
+    if (alreadyClosed) later(slime, reopenMs, twice);
+    else twice();
+  };
+
   // Both scenes are always laid out; the inactive one is only `visibility: hidden`. That is enough
   // to keep it off the screen but not enough for IntersectionObserver, which still reports those
   // rigs as on view, so the hidden scene is filtered out by its computed visibility.
@@ -133,6 +168,7 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
     const running = allowed(slime);
     if (running === slime.running) return;
     slime.running = running;
+    if (slime.poked) return;
     if (running) later(slime, between(firstDelayMs) + slime.phase, () => blink(slime));
     else clear(slime);
   };
@@ -149,7 +185,7 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
   // the scene that is merely hidden.
   const intersection = new IntersectionObserver(entries => {
     for (const entry of entries) {
-      const slime = slimes.find(candidate => candidate.rig === entry.target);
+      const slime = byRig.get(entry.target);
       if (!slime) continue;
       slime.inView = entry.isIntersecting;
       refresh(slime);
@@ -170,6 +206,7 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
     slime.settled = slime.rig.closest<HTMLElement>('.home-key-art')?.dataset.entrance === 'settled';
   }
 
+  hero.addEventListener('click', onClick);
   document.addEventListener('visibilitychange', refreshAll);
   reducedMotion.addEventListener('change', refreshAll);
   refreshAll();
@@ -178,6 +215,7 @@ export function mountSlimeBlink(hero: HTMLElement): () => void {
     intersection.disconnect();
     entrance.disconnect();
     layout.disconnect();
+    hero.removeEventListener('click', onClick);
     document.removeEventListener('visibilitychange', refreshAll);
     reducedMotion.removeEventListener('change', refreshAll);
     for (const slime of slimes) {

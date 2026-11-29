@@ -21,6 +21,8 @@ export type PartMotion = {
   offset: number;
   /** Pivot in canvas-relative fractions. */
   origin: [number, number];
+  /** The idle motion picks up speed briefly after a click. */
+  poke?: true;
   /**
    * `beat` only: how far the wing turns away from the viewer at the top of the stroke, in degrees,
    * signed so the outer edge recedes. The turn runs under `perspective`, so the wing narrows towards
@@ -127,8 +129,8 @@ export const partMotions: Record<string, PartMotion[]> = {
     // The wings are a pair: opposite signs lift both tips at once and drop them together. wing1 turns on
     // the corner at its bottom right -- where the redrawn blade tucks under the body -- so the whole blade
     // swings out of that corner instead of sliding along the flank.
-    { part: 'wing1', kind: 'flap', angle: 8, period: 1500, offset: 0, origin: [0.1455, 0.4831] },
-    { part: 'wing2', kind: 'flap', angle: -8, period: 1500, offset: -70, origin: [0.6826, 0.6348] },
+    { part: 'wing1', kind: 'flap', angle: 8, period: 1500, offset: 0, origin: [0.1455, 0.4831], poke: true },
+    { part: 'wing2', kind: 'flap', angle: -8, period: 1500, offset: -70, origin: [0.6826, 0.6348], poke: true },
     // Ears twitch from the point where they leave the head's silhouette: everything inside that rim is
     // painted behind the body, so the hinge keeps the visible seam still and only the tip flicks. The
     // angle stays small on purpose -- a rigid ear sprite can only pivot on a point, so a wide swing slides
@@ -152,12 +154,12 @@ export const partMotions: Record<string, PartMotion[]> = {
     // inner edge x 0.74), at the wing's mid height: the vertical door axis drawn on the reference.
     // Each axis sits at the outer end of its contact patch, so the whole blade lies on the outside of the
     // hinge: the edge that meets the body stays put and only the free edge swings.
-    { part: 'wing1', kind: 'beat', angle: 0, period: 2400, offset: 0, origin: [0.435, 0.5785], turn: -40, stretch: 1.06 },
-    { part: 'wing2', kind: 'beat', angle: 0, period: 2400, offset: 0, origin: [0.72, 0.452], turn: 45 },
+    { part: 'wing1', kind: 'beat', angle: 0, period: 2400, offset: 0, origin: [0.435, 0.5785], turn: -40, stretch: 1.06, poke: true },
+    { part: 'wing2', kind: 'beat', angle: 0, period: 2400, offset: 0, origin: [0.72, 0.452], turn: 45, poke: true },
   ],
   'background-slimes/angler-slime.webp': [
-    { part: 'sidefin1', kind: 'sway', angle: 6, period: 2600, offset: -400, origin: [0.1126, 0.3265] },
-    { part: 'sidefin2', kind: 'sway', angle: -7, period: 3100, offset: -1500, origin: [0.7351, 0.8367] },
+    { part: 'sidefin1', kind: 'sway', angle: 6, period: 2600, offset: -400, origin: [0.1126, 0.3265], poke: true },
+    { part: 'sidefin2', kind: 'sway', angle: -7, period: 3100, offset: -1500, origin: [0.7351, 0.8367], poke: true },
     { part: 'upperfin', kind: 'sway', angle: 5, period: 2300, offset: -900, origin: [0.4967, 0.3333] },
     // The lamp hangs off the stalk: both turn around the stalk's root, the glow a beat behind so the
     // bulb trails the stem the way a weight on a wire does.
@@ -165,20 +167,20 @@ export const partMotions: Record<string, PartMotion[]> = {
     { part: 'light', kind: 'lure', angle: 12, period: 2800, offset: -880, origin: [0.4305, 0.4762] },
   ],
   'background-slimes/ringtail-slime.webp': [
-    { part: 'tail', kind: 'sway', angle: 7, period: 3400, offset: -1200, origin: [0.5204, 0.4010] },
+    { part: 'tail', kind: 'sway', angle: 7, period: 3400, offset: -1200, origin: [0.5204, 0.4010], poke: true },
     { part: 'ear_left', kind: 'twitch', angle: 12, period: 0, offset: 0, origin: [0.1379, 0.6771] },
     { part: 'ear_top', kind: 'twitch', angle: 10, period: 0, offset: 0, origin: [0.3135, 0.2656] },
   ],
   'foreground/slimes/cotton-slime.webp': [
-    { part: 'ear1', kind: 'sway', angle: 5, period: 3000, offset: -500, origin: [0.4729, 0.3453] },
-    { part: 'ear2', kind: 'sway', angle: -5, period: 3400, offset: -1400, origin: [0.5613, 0.2964] },
+    { part: 'ear1', kind: 'sway', angle: 5, period: 3000, offset: -500, origin: [0.4729, 0.3453], poke: true },
+    { part: 'ear2', kind: 'sway', angle: -5, period: 3400, offset: -1400, origin: [0.5613, 0.2964], poke: true },
     // Whiskers: two strands a side, and the pair on each cheek swings on one clock, so the two picks share
     // period and offset and only differ slightly in how far they reach; the signs are mirrored
     // left-to-right so both tips rise together.
-    { part: 'tentacle1', kind: 'sway', angle: 7, period: 2400, offset: -300, origin: [0.4359, 0.5635] },
-    { part: 'tentacle2', kind: 'sway', angle: 6, period: 2400, offset: -300, origin: [0.4387, 0.5896] },
-    { part: 'tentacle3', kind: 'sway', angle: -7, period: 2400, offset: -300, origin: [0.8348, 0.4853] },
-    { part: 'tentacle4', kind: 'sway', angle: -6, period: 2400, offset: -300, origin: [0.8490, 0.5277] },
+    { part: 'tentacle1', kind: 'sway', angle: 7, period: 2400, offset: -300, origin: [0.4359, 0.5635], poke: true },
+    { part: 'tentacle2', kind: 'sway', angle: 6, period: 2400, offset: -300, origin: [0.4387, 0.5896], poke: true },
+    { part: 'tentacle3', kind: 'sway', angle: -7, period: 2400, offset: -300, origin: [0.8348, 0.4853], poke: true },
+    { part: 'tentacle4', kind: 'sway', angle: -6, period: 2400, offset: -300, origin: [0.8490, 0.5277], poke: true },
   ],
   // Honey is the only body that sags: it leans from just under the crown, so the runny underside keeps
   // lagging behind the crown on a long, slow clock instead of breathing in step with the others.
