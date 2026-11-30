@@ -4,6 +4,7 @@ import HomeKeyArt from '../components/HomeKeyArt.astro';
 import Sidebar from '../components/Sidebar.astro';
 import ThemeSwitcher from '../components/ThemeSwitcher.astro';
 import { fanContentNotice, projectRepository, sitePath } from '../site.mjs';
+import '../../assets/home.css';
 
 const assets = sitePath(import.meta.env.BASE_URL, 'assets/');
 const loadingArtwork = assets + 'home-scene/hero-scene-layer-5-square.webp';
@@ -12,19 +13,18 @@ const loadingArtwork = assets + 'home-scene/hero-scene-layer-5-square.webp';
 <BaseLayout
   title="牧场笔记 · 中文手册"
   description="《史莱姆牧场》系列非官方中文手册。"
-  themeColor="#edf3ff"
   pageClass="home"
 >
-  <link slot="head" rel="stylesheet" href={assets + 'home.css'} />
   <link slot="head" rel="preload" as="image" href={loadingArtwork} fetchpriority="high" />
   <main class="home-hero" aria-labelledby="welcome" data-loading>
     <HomeKeyArt />
+    <div class="home-shade" aria-hidden="true"></div>
     <Sidebar />
     <div class="home-actions">
       <ThemeSwitcher />
       <a class="home-icon-button motion-rise motion-feedback" href={projectRepository}
         aria-label="GitHub 项目仓库" style="--motion-delay: 75ms">
-        <span class="home-github-icon" aria-hidden="true"></span>
+        <span class="github-icon" aria-hidden="true"></span>
       </a>
     </div>
     <div class="home-title">

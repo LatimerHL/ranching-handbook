@@ -5,13 +5,17 @@
   --control-border: #40216c38;
   --control-hover: #6745ad26;
   --control-shadow: #30205a45;
+  --control-panel-shadow-color: var(--control-shadow);
+  --control-panel-shadow: 0 3px 9px -4px var(--control-panel-shadow-color);
+  --control-panel-border-color: color-mix(in srgb, var(--control-border) 45%, transparent);
+  --control-panel-border: 1px solid var(--control-panel-border-color);
+  --control-panel-radius: .875rem;
   --menu-top: max(.75rem, env(safe-area-inset-top));
   --control-inset: clamp(.75rem, 3vw, 2.5rem);
   --control-size: 2.75rem;
   --control-gap: .55rem;
   --menu-left: max(var(--control-inset), env(safe-area-inset-left));
   --actions-right: max(var(--control-inset), env(safe-area-inset-right));
-  --theme-right: calc(var(--actions-right) + var(--control-size) + var(--control-gap));
 }
 
 :root[data-theme="dark"] {
@@ -21,17 +25,19 @@
   --control-border: #ffffff38;
   --control-hover: #a285e244;
   --control-shadow: #130d3366;
+  --control-panel-shadow-color: rgb(7 3 17 / 72%);
+  --control-panel-border-color: rgb(200 185 223 / 5.5%);
 }
 
 .home-icon-button, .home-menu, .home-theme {
   color: var(--control-ink);
-  border: 1px solid var(--control-border);
   /* No backdrop-filter: on mobile the drawer and the appearance panel re-blur the whole
      scene every frame while they slide in, which is the single biggest source of jank.
      A denser surface reads almost the same and costs nothing. */
   background: var(--control-surface);
-  box-shadow: 0 8px 28px var(--control-shadow);
 }
+
+.home-icon-button, .home-menu { box-shadow: 0 8px 28px var(--control-shadow); }
 
 .home-icon-button {
   position: relative;
@@ -40,6 +46,7 @@
   justify-content: center;
   inline-size: var(--control-size);
   block-size: var(--control-size);
+  border: var(--control-panel-border);
   border-radius: 99px;
   padding: 0;
   font: inherit;
@@ -49,7 +56,7 @@
 .home-menu-toggle, .home-actions { position: absolute; inset-block-start: var(--menu-top); z-index: 2; }
 .home-menu-toggle { inset-inline-start: var(--menu-left); }
 .home-actions { inset-inline-end: var(--actions-right); display: flex; gap: var(--control-gap); }
-.home:not([data-theme]) .home-theme-toggle { display: none; }
+.home:not([data-theme]) .theme-switcher { display: none; }
 
 .home-icon-button::after {
   content: attr(aria-label);
@@ -110,7 +117,7 @@ html[data-input="mouse"] .home-icon-button:hover,
   /* Keep horizontal swipes for the close-drag: without this the scroll container claims them, the
      browser fires pointercancel and the drawer never follows the finger. */
   touch-action: pan-y;
-  border-width: 0 1px 0 0;
+  border-inline-end: var(--control-panel-border);
   padding: max(.9rem, env(safe-area-inset-top)) .9rem
     max(.9rem, env(safe-area-inset-bottom)) max(.9rem, env(safe-area-inset-left));
   transform: translate3d(-100%, 0, 0);
@@ -176,7 +183,7 @@ html[data-input="mouse"] .home-icon-button:hover,
 }
 .home-icon-button:hover,
 .home-icon-button[data-hover] { background-color: color-mix(in srgb, var(--control-surface) 86%, var(--control-accent)); }
-.home-menu a:hover, .home-menu-heading button:hover,
+:where(.home) .home-menu a:hover, .home-menu-heading button:hover,
 .home-menu a[data-hover], .home-menu-heading button[data-hover] { background-color: var(--control-hover); }
 .home-icon-button:focus-visible, :is(.home-menu, .home-theme) :focus-visible {
   outline: 2px solid var(--control-accent);
@@ -190,13 +197,23 @@ html[data-input="mouse"] .home-icon-button:hover,
   border-radius: 50%;
   background: linear-gradient(90deg, currentColor 50%, transparent 50%);
 }
+.github-icon {
+  inline-size: 1.18rem;
+  aspect-ratio: 1;
+  background: center / contain no-repeat url("../../assets/github-mark-black.webp");
+}
+:root[data-theme="dark"] .github-icon { background-image: url("../../assets/github-mark-white.webp"); }
+.theme-switcher { position: relative; display: flex; }
 .home-theme {
   --popover-duration: var(--motion-short);
-  position: fixed;
-  inset: calc(var(--menu-top) + var(--control-size) + .5rem) var(--theme-right) auto auto;
+  position: absolute;
+  inset-block-start: calc(100% + .5rem);
+  inset-inline-end: 0;
   margin: 0;
   inline-size: 10.5rem;
-  border-radius: .875rem;
+  border: var(--control-panel-border);
+  border-radius: var(--control-panel-radius);
+  box-shadow: var(--control-panel-shadow);
   padding: .7rem;
   transform-origin: top right;
   transform: translate3d(0, -.5rem, 0) scale(.94);
@@ -255,7 +272,7 @@ html[data-input="mouse"] .home-icon-button:hover,
   rotate: 45deg;
   opacity: 0;
 }
-.home-theme label:hover, .home-theme label:has(input:checked),
+:where(.home) .home-theme label:hover, .home-theme label:has(input:checked),
 .home-theme label[data-hover] { background: var(--control-hover); }
 .home-theme label:has(input:checked) { color: var(--control-accent); font-weight: 650; }
 .home-theme label:has(input:checked)::after { opacity: 1; }

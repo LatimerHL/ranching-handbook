@@ -110,6 +110,19 @@ const backgroundRect = (scene: Scene) => {
     height: sky.height * scaleY,
   };
 };
+const separateSky = (layers: Layer[]) => layers.flatMap(layer => {
+  if (layer.id !== 'background') return [layer];
+  // Keep the same entrance zoom and frame for the sky and its overlay.
+  return [
+    {
+      ...layer,
+      id: 'sky',
+      motion: layer.motion ?? layer.id,
+      elements: layer.elements.filter(piece => piece.id === 'sky-background'),
+    },
+    { ...layer, elements: layer.elements.filter(piece => piece.id !== 'sky-background') },
+  ];
+});
 const frameStyle = (scene: Scene, beam: Point) => {
   const beatrix = scene.layers.find(layer => layer.id === 'beatrix')?.elements.find(piece => piece.id === 'beatrix');
   if (!beatrix) throw new Error('Key art scene is missing the Beatrix anchor');
@@ -177,9 +190,10 @@ for (const { orientation, scene } of scenes) {
 {scenes.map(({ orientation, scene, beam, background }) => (
   <div class="home-key-art" data-orientation={orientation} data-voice-src={voiceBase} aria-hidden="true">
     <div class="home-key-art-frame" style={frameStyle(scene, beam)}>
-      {scene.layers.map(layer => (
+      {separateSky(scene.layers).map(layer => (
         <>
-          <div class="home-key-art-motion" data-motion={layer.motion ?? layer.id}>
+          <div class="home-key-art-motion" data-motion={layer.motion ?? layer.id}
+            data-sky-layer={layer.id === 'sky' ? '' : undefined}>
             <div
               class="home-key-art-layer"
               data-layer={layer.id}

@@ -1,14 +1,28 @@
-<button class="home-icon-button home-theme-toggle motion-rise motion-feedback" type="button" data-popover-target="home-theme" aria-controls="home-theme" aria-expanded="false" aria-label="切换外观" style="--motion-delay: 45ms">
-  <span class="home-theme-icon" aria-hidden="true"></span>
-</button>
-<div id="home-theme" class="home-theme" data-popover-panel>
-  <fieldset>
-    <legend>外观</legend>
-    <label class="motion-feedback"><input type="radio" name="site-theme" value="light" />日间</label>
-    <label class="motion-feedback"><input type="radio" name="site-theme" value="dark" />夜间</label>
-    <label class="motion-feedback"><input type="radio" name="site-theme" value="system" checked />跟随系统</label>
-  </fieldset>
-  <div class="home-theme-motion">
-    <label class="motion-feedback"><input type="checkbox" name="site-tilt" checked />倾斜动效</label>
+---
+interface Props {
+  article?: boolean;
+}
+
+const { article = false } = Astro.props;
+const id = article ? 'article-theme' : 'home-theme';
+---
+
+<div class="theme-switcher">
+  <button id={article ? id + '-toggle' : undefined} class:list={['home-theme-toggle motion-feedback', article ? 'article-icon-button' : 'home-icon-button motion-rise']}
+    type="button" data-popover-target={id} aria-controls={id} aria-expanded="false" aria-label="切换外观" style={article ? undefined : '--motion-delay: 45ms'}>
+    <span class="home-theme-icon" aria-hidden="true"></span>
+  </button>
+  <div id={id} class="home-theme" data-theme-options data-popover-panel>
+    <fieldset>
+      <legend>外观</legend>
+      <label class="motion-feedback"><input type="radio" name="site-theme" value="light" />日间</label>
+      <label class="motion-feedback"><input type="radio" name="site-theme" value="dark" />夜间</label>
+      <label class="motion-feedback"><input type="radio" name="site-theme" value="system" checked />跟随系统</label>
+    </fieldset>
+    {!article && (
+      <div class="home-theme-motion">
+        <label class="motion-feedback"><input type="checkbox" name="site-tilt" checked />倾斜动效</label>
+      </div>
+    )}
   </div>
 </div>

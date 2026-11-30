@@ -23,14 +23,14 @@
   document.addEventListener('astro:after-swap', applyTheme);
 
   function syncOptions() {
-    const option = document.querySelector('#home-theme input[value="' + mode + '"]');
+    const option = document.querySelector('[data-theme-options] input[name="site-theme"][value="' + mode + '"]');
     if (option) option.checked = true;
   }
 
   document.addEventListener('DOMContentLoaded', syncOptions);
   document.addEventListener('astro:page-load', syncOptions);
   document.addEventListener('change', ({ target }) => {
-    if (!target.matches('#home-theme input[name="site-theme"]') || !modes.includes(target.value)) return;
+    if (!target.matches('[data-theme-options] input[name="site-theme"]') || !modes.includes(target.value)) return;
     mode = target.value;
     applyTheme();
     try {

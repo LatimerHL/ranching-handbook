@@ -53,24 +53,29 @@
   );
 }
 
-.home-hero::before,
-.home-hero::after {
-  content: "";
+.home-shade {
   position: absolute;
   inset: 0;
   z-index: -2;
   pointer-events: none;
+}
+
+.home-shade::before,
+.home-shade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   transition: opacity 450ms ease-in-out, --cover-tint var(--motion-medium) ease;
 }
 
-.home-hero::before {
+.home-shade::before {
   background:
     linear-gradient(var(--cover-tint), var(--cover-tint)),
     linear-gradient(0deg, #171239e6, transparent 30%),
     radial-gradient(ellipse at 3% 91%, #25194ba3, transparent 54%);
 }
 
-.home-hero::after {
+.home-shade::after {
   background:
     linear-gradient(var(--cover-tint), var(--cover-tint)),
     linear-gradient(0deg, #171239eb, transparent 33%),
@@ -137,16 +142,9 @@
 }
 .home-credit a:focus-visible { outline: 2px solid #fff0a5; outline-offset: 4px; }
 
-.home-github-icon {
-  inline-size: 1.18rem;
-  aspect-ratio: 1;
-  background: center / contain no-repeat url("./github-mark-black.webp");
-}
-.home[data-theme="dark"] .home-github-icon { background-image: url("./github-mark-white.webp"); }
-
 @media (orientation: portrait) {
-  .home-hero::before { opacity: 0; }
-  .home-hero::after { opacity: 1; }
+  .home-shade::before { opacity: 0; }
+  .home-shade::after { opacity: 1; }
   .home-title {
     align-self: start;
     margin-top: clamp(.75rem, 7.5dvh, 6rem);
@@ -157,7 +155,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-hero::before, .home-hero::after, .home-sidebar-scrim { transition: none; }
+  .home-shade::before, .home-shade::after, .home-sidebar-scrim { transition: none; }
 }
 
 /* The hero is a fixed full-viewport canvas: text selection only fights the drag gestures and the

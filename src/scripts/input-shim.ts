@@ -56,10 +56,14 @@ export function closePopover(element: HTMLElement) {
   syncTriggers(element, false);
 }
 
-// Some Android builds report an empty pointerType (or "pen") for a real mouse, and a few never send
-// pointerenter at all. Treat anything that is not a finger as a hovering pointer.
+function firesTouchEvents(event: MouseEvent) {
+  return (event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } | null })
+    .sourceCapabilities?.firesTouchEvents;
+}
+
+// Some Android builds report an empty pointerType or "pen" for a real mouse.
 function isHoverPointer(event: PointerEvent) {
-  return event.pointerType !== 'touch';
+  return event.pointerType !== 'touch' && !firesTouchEvents(event);
 }
 
 function trackInput() {
@@ -103,7 +107,7 @@ function bindTriggers() {
   window.addEventListener('pointermove', remember, { capture: true, passive: true });
   window.addEventListener('mousemove', remember, { capture: true, passive: true });
 
-  let lastToggle = 0;
+  let lastToggle = -Infinity;
   const guarded = (panel: HTMLElement, open: boolean) => {
     const now = performance.now();
     if (now - lastToggle < 350) return;
@@ -182,80 +186,75 @@ function fallbackDismiss() {
 }
 
 
-const hoverTargets = '.home-icon-button, .home-menu a, .home-menu-heading button, .home-theme label, .home-notice a';
+const hoverTargets = 'a, button, .home-theme label';
 
 function bindHover() {
-  const clear = () => {
-    for (const element of document.querySelectorAll('[data-hover]')) element.removeAttribute('data-hover');
-  };
-  document.addEventListener('pointerenter', event => {
-    if (!isHoverPointer(event)) return;
-    const target = (event.target as Element | null)?.closest?.(hoverTargets);
-    if (!target) return;
-    for (const element of document.querySelectorAll('[data-hover]')) {
-      if (element !== target) element.removeAttribute('data-hover');
-    }
-    target.setAttribute('data-hover', '');
-  }, true);
-  document.addEventListener('pointerleave', event => {
-    const target = (event.target as Element | null)?.closest?.(hoverTargets);
-    target?.removeAttribute('data-hover');
-  }, true);
-
-  // 有些安卓浏览器不发 pointerenter，直接用坐标命中判断鼠标压在哪个目标上。
   let hoverFrame: number | undefined;
-  const paintHoverAt = (x: number, y: number) => {
-    const under = document.elementFromPoint(x, y);
-    const target = under?.closest?.(hoverTargets) ?? null;
+  let lastTouchAt = -Infinity;
+  let waitingForMouse = false;
+
+  const paintHover = (target: Element | null) => {
     for (const element of document.querySelectorAll('[data-hover]')) {
       if (element !== target) element.removeAttribute('data-hover');
     }
     if (target && !target.hasAttribute('data-hover')) target.setAttribute('data-hover', '');
   };
-  window.addEventListener('pointermove', event => {
-    if (!isHoverPointer(event)) return;
+  const clear = () => {
+    if (hoverFrame !== undefined) cancelAnimationFrame(hoverFrame);
+    hoverFrame = undefined;
+    paintHover(null);
+  };
+  const clearForTouch = () => {
+    lastTouchAt = performance.now();
+    waitingForMouse = true;
+    clear();
+  };
+  const paintHoverAt = (x: number, y: number) => {
+    paintHover(document.elementFromPoint(x, y)?.closest(hoverTargets) ?? null);
+  };
+  const queueHoverAt = (event: MouseEvent) => {
+    waitingForMouse = false;
     if (hoverFrame !== undefined) return;
     hoverFrame = requestAnimationFrame(() => {
       hoverFrame = undefined;
       paintHoverAt(event.clientX, event.clientY);
     });
+  };
+
+  document.addEventListener('pointerenter', event => {
+    if (waitingForMouse || !isHoverPointer(event)) return;
+    const target = (event.target as Element | null)?.closest?.(hoverTargets);
+    if (target) paintHover(target);
+  }, true);
+  document.addEventListener('pointerleave', event => {
+    if (!isHoverPointer(event)) return;
+    const target = (event.target as Element | null)?.closest?.(hoverTargets);
+    target?.removeAttribute('data-hover');
+  }, true);
+  window.addEventListener('pointermove', event => {
+    if (isHoverPointer(event)) queueHoverAt(event);
   }, { passive: true });
-
-  // 硬件鼠标在部分安卓浏览器上只发兼容鼠标事件（不发 pointerenter/pointermove），
-  // 所以再按坐标兜一层；触摸后 800ms 内的兼容鼠标事件忽略，免得点一下出现悬停提示。
-  let lastTouchAt = 0;
-  window.addEventListener('touchstart', () => {
-    lastTouchAt = performance.now();
-  }, { passive: true, capture: true });
-  const fromRecentTouch = () => performance.now() - lastTouchAt < 800;
-  document.addEventListener('mouseover', event => {
-    const target = (event.target as Element | null)?.closest?.('a, button, label, input, summary, [role="button"]');
-    if (!target) return;
-    const now = performance.now();
-    if (now - lastTouchAt < 800) return;
-    paintHoverAt(event.clientX, event.clientY);
-  }, true);
-  document.addEventListener('mouseout', event => {
-    if ((event.relatedTarget as Element | null)) return;
-    clear();
-  }, true);
-
+  // 部分安卓浏览器只为硬件鼠标发送兼容鼠标事件。识别触屏合成的事件，旧浏览器用时间兜底。
   const onCompatMove = (event: MouseEvent) => {
-    if (fromRecentTouch()) return;
-    if (hoverFrame !== undefined) return;
-    const { clientX, clientY } = event;
-    hoverFrame = requestAnimationFrame(() => {
-      hoverFrame = undefined;
-      paintHoverAt(clientX, clientY);
-    });
+    if (waitingForMouse && event.type === 'mouseover') return;
+    if (firesTouchEvents(event) ?? (performance.now() - lastTouchAt < 800)) return;
+    queueHoverAt(event);
   };
   document.addEventListener('mousemove', onCompatMove, { passive: true });
   document.addEventListener('mouseover', onCompatMove, { passive: true });
+  document.addEventListener('mouseout', event => {
+    if (!event.relatedTarget) clear();
+  }, true);
   // Some mice deliver presses but no motion while hovering; pressing an icon still shows its label.
   window.addEventListener('pointerdown', event => {
-    if (!isHoverPointer(event)) return;
+    if (!isHoverPointer(event)) {
+      clearForTouch();
+      return;
+    }
+    waitingForMouse = false;
     paintHoverAt(event.clientX, event.clientY);
   }, { capture: true, passive: true });
+  window.addEventListener('touchstart', clearForTouch, { capture: true, passive: true });
   window.addEventListener('blur', clear);
   document.addEventListener('scroll', clear, { passive: true, capture: true });
 }
