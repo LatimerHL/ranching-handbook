@@ -71,7 +71,7 @@ const { navigation = false, home = false } = Astro.props;
     inset: 0 0 auto;
     z-index: 6;
     block-size: 3px;
-    color: #6a42bd;
+    color: var(--article-progress-color, #6a42bd);
     pointer-events: none;
   }
   .navigation-progress[hidden] { display: none; }

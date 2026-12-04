@@ -10,12 +10,31 @@
   --control-panel-border-color: color-mix(in srgb, var(--control-border) 45%, transparent);
   --control-panel-border: 1px solid var(--control-panel-border-color);
   --control-panel-radius: .875rem;
-  --menu-top: max(.75rem, env(safe-area-inset-top));
-  --control-inset: clamp(.75rem, 3vw, 2.5rem);
   --control-size: 2.75rem;
   --control-gap: .55rem;
-  --menu-left: max(var(--control-inset), env(safe-area-inset-left));
-  --actions-right: max(var(--control-inset), env(safe-area-inset-right));
+  --sidebar-width: 18rem;
+  --sidebar-inset: .9rem;
+  --sidebar-start-inset: max(var(--sidebar-inset), env(safe-area-inset-left));
+  --sidebar-surface: #f6f0ff;
+  --sidebar-shadow: 4px 0 10px -5px var(--control-panel-shadow-color);
+  --page-gutter: clamp(1rem, 3vw, 2.75rem);
+  --site-header-row: 4.25rem;
+  --site-header-height: calc(var(--site-header-row) + env(safe-area-inset-top));
+  --site-header-button-top: calc(env(safe-area-inset-top) + (var(--site-header-row) - var(--control-size)) / 2);
+  --site-header-width: 90rem;
+  --site-header-inset: clamp(1.125rem, 3vw, 2.75rem);
+  --site-header-inline-inset: max(var(--site-header-inset), env(safe-area-inset-left), env(safe-area-inset-right));
+  --site-header-outer-inset: max(0px, calc((100% - var(--site-header-width)) / 2));
+}
+
+@media (orientation: landscape) {
+  :root { --site-header-outer-inset: 0px; }
+}
+@media (orientation: portrait) and (max-width: 24rem) {
+  :root { --site-header-inset: .75rem; }
+}
+@media (max-width: 600px) {
+  :root { --site-header-row: 3.875rem; }
 }
 
 :root[data-theme="dark"] {
@@ -27,9 +46,10 @@
   --control-shadow: #130d3366;
   --control-panel-shadow-color: rgb(7 3 17 / 72%);
   --control-panel-border-color: rgb(200 185 223 / 5.5%);
+  --sidebar-surface: #241744;
 }
 
-.home-icon-button, .home-menu, .home-theme {
+.home-icon-button, .home-theme {
   color: var(--control-ink);
   /* No backdrop-filter: on mobile the drawer and the appearance panel re-blur the whole
      scene every frame while they slide in, which is the single biggest source of jank.
@@ -37,7 +57,7 @@
   background: var(--control-surface);
 }
 
-.home-icon-button, .home-menu { box-shadow: 0 8px 28px var(--control-shadow); }
+.home-icon-button { box-shadow: 0 8px 28px var(--control-shadow); }
 
 .home-icon-button {
   position: relative;
@@ -53,9 +73,16 @@
   cursor: pointer;
 }
 
-.home-menu-toggle, .home-actions { position: absolute; inset-block-start: var(--menu-top); z-index: 2; }
-.home-menu-toggle { inset-inline-start: var(--menu-left); }
-.home-actions { inset-inline-end: var(--actions-right); display: flex; gap: var(--control-gap); }
+.home-menu-toggle, .home-actions {
+  position: absolute;
+  inset-block-start: var(--site-header-button-top);
+  z-index: 2;
+}
+.home-menu-toggle {
+  inset-inline-start: calc(var(--site-header-outer-inset) + var(--site-header-inline-inset));
+}
+.home-menu-toggle[aria-expanded="true"] { visibility: hidden; }
+.home-actions { inset-inline-end: calc(var(--site-header-outer-inset) + var(--site-header-inline-inset)); display: flex; gap: var(--control-gap); }
 .home:not([data-theme]) .theme-switcher { display: none; }
 
 .home-icon-button::after {
@@ -90,80 +117,53 @@
 html[data-input="mouse"] .home-icon-button:hover,
 .home-icon-button[data-hover] { --tooltip-opacity: 1; --tooltip-delay: 120ms; }
 
-.home-hero:has(.home-menu.is-open) .home-menu-toggle,
 .home-actions:has(.home-theme.is-open) .home-theme-toggle {
   --tooltip-opacity: 0;
   --tooltip-delay: 0ms;
 }
 
-.home-menu-icon {
+.sidebar-toggle-icon {
   inline-size: 1.125rem;
-  block-size: 2px;
-  background: currentColor;
-  box-shadow: 0 -5px currentColor, 0 5px currentColor;
+  block-size: 1.125rem;
 }
 
 .home-menu {
-  --slide-duration: var(--motion-medium);
-  --slide-easing: var(--ease-exit);
+  --sidebar-slide-easing: var(--ease-enter);
   position: fixed;
   inset: 0 auto 0 0;
   margin: 0;
-  inline-size: min(18rem, calc(100% - 2.25rem));
+  inline-size: min(var(--sidebar-width), calc(100% - 2.25rem));
   block-size: auto;
   max-block-size: none;
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   /* Keep horizontal swipes for the close-drag: without this the scroll container claims them, the
      browser fires pointercancel and the drawer never follows the finger. */
   touch-action: pan-y;
   border-inline-end: var(--control-panel-border);
-  padding: max(.9rem, env(safe-area-inset-top)) .9rem
-    max(.9rem, env(safe-area-inset-bottom)) max(.9rem, env(safe-area-inset-left));
+  padding: var(--site-header-height) 0 0;
+  color: var(--control-ink);
+  background: var(--sidebar-surface);
+  box-shadow: var(--sidebar-shadow);
   transform: translate3d(-100%, 0, 0);
-  opacity: 0;
   visibility: hidden;
-  /* transform + opacity + a delayed visibility flip is the most portable entry/exit pair there is:
+  /* Transform and delayed visibility keep the panel painted until it has finished sliding:
      no @starting-style, no allow-discrete, no `translate`/`scale` property support needed. */
-  transition: transform var(--slide-duration) var(--slide-easing),
-    opacity var(--slide-duration) var(--slide-easing),
-    visibility 0s linear var(--slide-duration);
+  transition: transform var(--sidebar-duration) var(--sidebar-slide-easing), visibility 0s linear var(--sidebar-duration);
 }
 
 .home-menu.is-open {
-  --slide-duration: var(--motion-long);
-  --slide-easing: var(--ease-enter);
+  --sidebar-slide-easing: var(--sidebar-easing);
   transform: translate3d(0, 0, 0);
-  opacity: 1;
   visibility: visible;
-  transition: transform var(--slide-duration) var(--slide-easing),
-    opacity var(--slide-duration) var(--slide-easing),
-    visibility 0s linear 0s;
+  transition-delay: 0s;
 }
 
-.home-hero[data-drawer-dragging] .home-menu {
-  visibility: visible;
-  z-index: 3;
-  transform: translate3d(var(--drawer-offset, -100%), 0, 0);
-  opacity: 1;
-  transition: none;
-  pointer-events: none;
-}
-
-.home-menu-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  padding-inline: .5rem;
-}
-.home-menu-heading h2 {
-  margin: 0;
-  color: var(--control-accent);
-  font-size: .875rem;
-  font-weight: 650;
-}
-.home-menu-heading button {
+.home-menu-close {
+  position: absolute;
+  inset-block-start: var(--site-header-button-top);
+  inset-inline-end: var(--sidebar-inset);
+  min-block-size: var(--control-size);
   border: 0;
   border-radius: .4rem;
   padding: .5rem;
@@ -173,7 +173,26 @@ html[data-input="mouse"] .home-icon-button:hover,
   font-size: .875rem;
   cursor: pointer;
 }
-.home-menu ul { margin: .35rem 0 0; padding: .35rem 0 0; border-top: 1px solid var(--control-border); list-style: none; }
+.home-menu-close:is(:hover, [data-hover]) { background-color: var(--control-hover); }
+
+:root[data-drawer-dragging="home-menu"] #home-menu {
+  visibility: visible;
+  transform: translate3d(var(--drawer-offset), 0, 0);
+  transition: none;
+  pointer-events: none;
+}
+
+.home-menu ul {
+  display: grid;
+  row-gap: .25rem;
+  max-block-size: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  margin: 0;
+  padding: .9rem var(--sidebar-inset) max(1rem, env(safe-area-inset-bottom)) var(--sidebar-start-inset);
+  list-style: none;
+}
 .home-menu a {
   display: block;
   border-radius: .5rem;
@@ -183,8 +202,7 @@ html[data-input="mouse"] .home-icon-button:hover,
 }
 .home-icon-button:hover,
 .home-icon-button[data-hover] { background-color: color-mix(in srgb, var(--control-surface) 86%, var(--control-accent)); }
-:where(.home) .home-menu a:hover, .home-menu-heading button:hover,
-.home-menu a[data-hover], .home-menu-heading button[data-hover] { background-color: var(--control-hover); }
+:where(.home) .home-menu a:hover, .home-menu a[data-hover] { background-color: var(--control-hover); }
 .home-icon-button:focus-visible, :is(.home-menu, .home-theme) :focus-visible {
   outline: 2px solid var(--control-accent);
   outline-offset: 2px;
@@ -338,7 +356,6 @@ html[data-input="mouse"] .home-icon-button:hover,
 /* Live backdrop blur costs a background re-blur every frame while a popover slides, so it stays
    at the cheap end: one 14px pass, no saturation boost. */
 .home-icon-button,
-.home-menu,
 .home-theme {
   backdrop-filter: blur(14px) saturate(1.1);
 }

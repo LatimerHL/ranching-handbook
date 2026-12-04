@@ -590,6 +590,7 @@ for (const { orientation, scene } of scenes) {
        the dark theme does not show a pale sky through the entry fade. */
     background: var(--key-art-backdrop, linear-gradient(180deg, #9fc9e6 0%, #b6dcee 32%, #a3cee2 60%, #7fa9c6 100%));
   }
+  :global(.home-hero[data-home-art-pending]) .home-key-art > .home-key-art-frame { opacity: 0; }
   .home-key-art-motion, .home-key-art-layer { position: absolute; inset: 0; }
   .home-key-art-motion[data-motion="white-light"] { z-index: 1; }
   .home-key-art-motion:has(> :is(

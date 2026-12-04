@@ -1,5 +1,6 @@
 import { navigate } from 'astro:transitions/client';
-import { closePopover, isPopoverOpen } from './input-shim';
+import { closePopover, isPopoverOpen, openPopover } from './input-shim';
+import { bindSidebarSwipe } from './sidebar-swipe';
 
 // Keep in sync with the compact article layout in assets/style.css.
 const compact = matchMedia('(orientation: portrait)');
@@ -11,6 +12,12 @@ function updateDesktopSidebar(sidebar: HTMLElement) {
   sidebar.closest('.article-layout')?.toggleAttribute('data-sidebar-collapsed', sidebarCollapsed);
   sidebar.inert = sidebarCollapsed;
   document.getElementById('article-sidebar-toggle')?.setAttribute('aria-expanded', String(!sidebarCollapsed));
+}
+
+function setDesktopSidebar(sidebar: HTMLElement, open: boolean) {
+  sidebar.closest('.article-layout')?.setAttribute('data-sidebar-animate', '');
+  sidebarCollapsed = !open;
+  updateDesktopSidebar(sidebar);
 }
 
 function syncLayout() {
@@ -95,10 +102,7 @@ document.addEventListener('click', event => {
 
   if (!compact.matches && panelId === 'article-sidebar') {
     const sidebar = document.getElementById(panelId);
-    if (!sidebar) return;
-    sidebar.closest('.article-layout')?.setAttribute('data-sidebar-animate', '');
-    sidebarCollapsed = !sidebarCollapsed;
-    updateDesktopSidebar(sidebar);
+    if (sidebar) setDesktopSidebar(sidebar, sidebarCollapsed);
     return;
   }
 
@@ -161,12 +165,30 @@ function observeArticleScroll() {
   queueScrollProgress();
 }
 
+const cancelSidebarSwipe = bindSidebarSwipe('article-sidebar', {
+  touchOnly: true,
+  isOpen: sidebar => compact.matches ? isPopoverOpen(sidebar) : !sidebarCollapsed,
+  width: sidebar => compact.matches ? sidebar.offsetWidth : sidebar.querySelector('ul')?.offsetWidth ?? 0,
+  onDragStart(sidebar) {
+    if (!compact.matches) sidebar.closest('.article-layout')?.setAttribute('data-sidebar-animate', '');
+  },
+  setOpen(sidebar, open) {
+    if (!compact.matches) setDesktopSidebar(sidebar, open);
+    else if (open) openPopover(sidebar);
+    else closePopover(sidebar);
+  },
+});
+
 syncLayout();
 observeArticleScroll();
-compact.addEventListener('change', syncLayout);
+compact.addEventListener('change', () => {
+  cancelSidebarSwipe();
+  syncLayout();
+});
 document.addEventListener('astro:after-swap', syncLayout);
 document.addEventListener('astro:after-swap', observeArticleScroll);
 document.addEventListener('astro:before-preparation', () => {
+  cancelSidebarSwipe();
   cancelOutlineScroll();
   const sidebar = document.getElementById('article-sidebar');
   if (compact.matches && sidebar && isPopoverOpen(sidebar)) closePopover(sidebar);

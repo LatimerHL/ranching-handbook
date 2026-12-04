@@ -9,6 +9,7 @@ type PreparedMedia = {
 };
 
 const preparedMedia = new WeakMap<HTMLElement, PreparedMedia>();
+export const homeGraphicsReady = 'home:graphics-ready';
 
 async function readCachedMedia(url: string, signal: AbortSignal): Promise<Blob | undefined> {
   try {
@@ -120,9 +121,11 @@ export function takePreparedHomeMedia(hero: HTMLElement) {
 }
 
 export function revealHomeGraphics(hero: HTMLElement) {
+  const wasLoading = hero.hasAttribute('data-loading');
   for (const rig of hero.querySelectorAll('[data-rig-pending]')) rig.removeAttribute('data-rig-pending');
   hero.removeAttribute('data-loading');
   hero.removeAttribute('data-show-loading');
+  if (wasLoading) hero.dispatchEvent(new Event(homeGraphicsReady));
 }
 
 export function applyPreparedHomeGraphics(hero: HTMLElement) {

@@ -35,14 +35,6 @@ function syncTriggers(element: HTMLElement, open: boolean) {
 }
 
 export function openPopover(element: HTMLElement) {
-  // A drag that never received its pointerup leaves these behind; they pin the drawer at its
-  // dragged offset, so opening it by trigger would look like "the button does nothing".
-  const hero = element.closest('.home-hero') as HTMLElement | null;
-  if (hero) {
-    hero.removeAttribute('data-drawer-dragging');
-    hero.style.removeProperty('--drawer-offset');
-    hero.style.removeProperty('--drawer-progress');
-  }
   // The panels stay in the layout (closed = visibility:hidden) so both directions of the
   // transform/opacity transition run; there is nothing to seed here.
   element.classList.add('is-open');
@@ -339,7 +331,7 @@ function diagnostics() {
       lines.push('menu open=' + (menu.classList.contains('is-open') ? 'Y' : 'N')
         + ' vis=' + style.visibility + ' tf=' + style.transform.slice(0, 26)
         + ' w=' + Math.round(menu.getBoundingClientRect().width)
-        + ' dragging=' + (menu.closest('.home-hero')?.hasAttribute('data-drawer-dragging') ? 'Y' : 'N')
+        + ' dragging=' + (document.documentElement.dataset.drawerDragging === menu.id ? 'Y' : 'N')
         + ' vw=' + innerWidth);
     }
     panel.textContent = [...lines, '--- events ---', ...events].join('\n');

@@ -1,6 +1,7 @@
 ---
 import { resolve } from 'node:path';
 import SidebarMenu from '../../components/SidebarMenu.astro';
+import SidebarToggleIcon from '../../components/SidebarToggleIcon.astro';
 import ThemeSwitcher from '../../components/ThemeSwitcher.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { loadArticles } from '../../knowledge.mjs';
@@ -19,7 +20,7 @@ const articleHref = home + localArticle(article.slug + '.md');
 const hasOutline = article.outline.length > 0;
 ---
 
-<BaseLayout title={article.title + ' · 牧场笔记'} description={article.copy}>
+<BaseLayout title={article.title + ' · 牧场笔记'} description={article.copy} pageClass="article-page" themeColor="#eaf6fd">
   <a class="skip" href="#main">跳至主要内容</a>
   <div class="article-header-surface" aria-hidden="true"></div>
   <header class="top">
@@ -27,9 +28,9 @@ const hasOutline = article.outline.length > 0;
       <div class="article-brand">
         <button id="article-sidebar-toggle" class="article-menu-toggle article-icon-button motion-feedback" type="button"
           data-popover-target="article-sidebar" aria-controls="article-sidebar" aria-expanded="true" aria-label="侧栏">
-          <span class="article-menu-icon" aria-hidden="true"></span>
+          <SidebarToggleIcon />
         </button>
-        <a class="brand motion-feedback" href={home}>牧场笔记</a>
+        <a class="brand motion-feedback" href={home}><span>牧场笔记</span></a>
       </div>
       <div class="article-actions">
         <ThemeSwitcher article />
@@ -45,7 +46,7 @@ const hasOutline = article.outline.length > 0;
   </header>
   <div class="article-layout">
     <div class="article-sidebar-scrim" data-popover-scrim="article-sidebar" aria-hidden="true"></div>
-    <SidebarMenu id="article-sidebar" class="article-sidebar" currentHref={articleHref} showHeading={false} />
+    <SidebarMenu id="article-sidebar" class="article-sidebar" currentHref={articleHref} />
     <div class="article-reading">
       {hasOutline && (
         <nav id="article-outline" class="outline" aria-labelledby="article-outline-title">

@@ -11,7 +11,7 @@
   --cover-subtitle: #fff4cd;
   --cover-loading-ink: #2d254c;
   --sidebar-scrim: #ffffff52;
-  background: var(--cover-base);
+  background: var(--home-entry-backdrop, var(--cover-base));
   color: #fff;
   color-scheme: light;
   overflow: hidden;
@@ -35,6 +35,7 @@
   --gutter: clamp(1.125rem, 6vw, 6.5rem);
   position: relative;
   isolation: isolate;
+  background: var(--cover-base);
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: clamp(.75rem, 3vh, 2rem);
@@ -85,6 +86,16 @@
 
 .home-hero { touch-action: pan-y; }
 
+#home-menu::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--site-header-height) - 1px);
+  inset-inline: var(--sidebar-start-inset) var(--sidebar-inset);
+  block-size: 1px;
+  background: var(--control-border);
+  pointer-events: none;
+}
+
 .home-sidebar-scrim {
   position: absolute;
   inset: 0;
@@ -92,21 +103,18 @@
   background: var(--sidebar-scrim);
   pointer-events: none;
   opacity: 0;
-  transition: opacity var(--motion-medium) var(--ease-enter);
+  transition: opacity var(--sidebar-motion);
 }
 .home[data-theme="dark"] .home-sidebar-scrim { z-index: 1; }
 .home-hero:has(.home-menu.is-open) .home-sidebar-scrim {
   opacity: 1;
-  /* Cover the buttons and the page content while the drawer is out, but stay under the
-     drawer itself (z-index 5): a tap on the scrim must only close the drawer. */
+  /* Dim the homepage behind the drawer and its toggle. */
   z-index: 3;
   pointer-events: auto;
 }
-.home-hero[data-drawer-dragging]:has(.home-menu.is-open) .home-sidebar-scrim {
-  opacity: var(--drawer-progress, 1);
-}
-.home-hero[data-drawer-dragging] .home-sidebar-scrim {
-  opacity: var(--drawer-progress, 0);
+:root[data-drawer-dragging="home-menu"] .home-hero .home-sidebar-scrim {
+  z-index: 3;
+  opacity: var(--drawer-progress);
   transition: none;
 }
 

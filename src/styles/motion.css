@@ -4,6 +4,14 @@
   --motion-long: 420ms;
   --ease-enter: cubic-bezier(.22, 1, .36, 1);
   --ease-exit: cubic-bezier(.55, .05, .82, .48);
+  --sidebar-duration: var(--motion-medium);
+  --sidebar-easing: var(--ease-exit);
+  --sidebar-motion: var(--sidebar-duration) var(--sidebar-easing);
+}
+
+:root:where(:has(:is(.home-menu-toggle, .article-menu-toggle)[aria-expanded="true"])) {
+  --sidebar-duration: var(--motion-long);
+  --sidebar-easing: var(--ease-enter);
 }
 
 @keyframes rise-in {
@@ -28,6 +36,7 @@ main[data-page-content-hidden] { opacity: 0; }
 .motion-feedback:active { scale: .96; }
 
 @media (prefers-reduced-motion: reduce) {
+  :root { --sidebar-duration: 0ms; }
   .motion-rise { animation: none; }
   .motion-feedback { transition: none; }
   .motion-feedback:active { scale: none; }

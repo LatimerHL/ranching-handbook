@@ -191,7 +191,7 @@ function finishKeyArtLoad(hero: HTMLElement, loaded: boolean, voices: VoiceLibra
   if (!loaded) {
     // Leave the page usable if a graphic fails, without playing an incomplete entrance.
     hero.dataset.loadError = '';
-  } else if (alreadyVisible || reducedMotion.matches) {
+  } else if (alreadyVisible || reducedMotion.matches || hero.hasAttribute('data-home-navigation')) {
     for (const scene of scenes) scene.dataset.entrance = 'settled';
   } else {
     playKeyArtEntrance(scenes);
