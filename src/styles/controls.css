@@ -182,16 +182,89 @@ html[data-input="mouse"] .home-icon-button:hover,
   pointer-events: none;
 }
 
-.home-menu ul {
+.sidebar-navigation {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  padding-block-end: env(safe-area-inset-bottom);
+}
+.sidebar-edition {
+  position: relative;
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  min-inline-size: 0;
+  min-block-size: var(--control-size);
+  margin: 0;
+  padding: 0;
+  border: var(--control-panel-border);
+  border-radius: 99px;
+  background: var(--control-hover);
+}
+.sidebar-edition::before {
+  content: "";
+  position: absolute;
+  inset-block: .18rem;
+  inset-inline-start: .18rem;
+  inline-size: calc(50% - .18rem);
+  border-radius: inherit;
+  background: var(--control-surface);
+  box-shadow: var(--control-panel-shadow);
+  pointer-events: none;
+}
+.sidebar-edition:has(input[value="game-2"]:checked)::before { translate: 100% 0; }
+.sidebar-edition label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sidebar-edition label:has(input:checked) { color: var(--control-accent); }
+.sidebar-edition label:has(input:focus-visible) { outline: 2px solid var(--control-accent); outline-offset: -2px; }
+.sidebar-edition input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-edition::before { transition: translate var(--motion-short) var(--ease-enter); }
+}
+.sidebar-navigation:has(input[value="game-1"]:checked) [data-edition="game-2"],
+.sidebar-navigation:has(input[value="game-2"]:checked) [data-edition="game-1"] { display: none; }
+
+.sidebar-navigation ul {
+  display: grid;
+  align-content: start;
   row-gap: .25rem;
-  max-block-size: 100%;
+  margin: 0;
+  padding: .9rem var(--sidebar-inset) .9rem var(--sidebar-start-inset);
+  list-style: none;
+}
+.sidebar-edition-links {
+  flex: 1;
+  min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
-  margin: 0;
-  padding: .9rem var(--sidebar-inset) max(1rem, env(safe-area-inset-bottom)) var(--sidebar-start-inset);
-  list-style: none;
+}
+.sidebar-general-links {
+  position: relative;
+  flex: none;
+}
+.sidebar-general-links::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--sidebar-start-inset) var(--sidebar-inset);
+  border-block-start: var(--control-panel-border);
+  pointer-events: none;
 }
 .home-menu a {
   display: block;

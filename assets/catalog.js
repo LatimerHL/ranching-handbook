@@ -23,7 +23,7 @@ function appendResults() {
     label.className = 'result-title';
     label.textContent = entry.title;
     meta.className = 'result-meta';
-    meta.textContent = [entry.editionName, entry.categoryName, entry.inHandbook ? '站内阅读' : 'GitHub 原文'].join(' · ');
+    meta.textContent = [entry.editionName, entry.categoryName].join(' · ');
     link.append(label, meta);
     item.append(link);
     fragment.append(item);
@@ -61,5 +61,5 @@ try {
   more.addEventListener('click', appendResults);
   applyFilters();
 } catch {
-  status.textContent = '资料目录暂时无法加载。请刷新页面，或打开上方的 GitHub 原始索引。';
+  status.textContent = '文章目录暂时无法加载。请刷新页面后重试。';
 }

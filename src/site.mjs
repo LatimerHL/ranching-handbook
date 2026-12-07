@@ -1,4 +1,3 @@
-export const repository = 'https://github.com/LatimerHL/RanchingFieldNotes';
 export const projectRepository = 'https://github.com/LatimerHL/ranching-handbook';
 export const defaultLocale = 'zh-Hans';
 

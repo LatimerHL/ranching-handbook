@@ -96,6 +96,13 @@
   pointer-events: none;
 }
 
+#home-menu .sidebar-edition {
+  position: absolute;
+  inset-block-start: var(--site-header-button-top);
+  inset-inline-start: var(--sidebar-start-inset);
+  inline-size: min(8rem, calc(100% - var(--sidebar-start-inset) - var(--sidebar-inset) - 3.5rem));
+}
+
 .home-sidebar-scrim {
   position: absolute;
   inset: 0;

@@ -1,12 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCatalog } from './src/knowledge.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const knowledge = resolve(process.argv[2] ?? join(root, 'knowledge'));
 const dist = join(root, 'dist');
 const require = createRequire(import.meta.url);
 const astroPackage = require.resolve('astro/package.json');
@@ -17,11 +15,9 @@ const webFonts = {
   'noto-sans-tc': ['index.css'],
 };
 
-const catalog = await loadCatalog(knowledge);
 execFileSync(process.execPath, [astroCli, 'build'], {
   cwd: root,
   stdio: 'inherit',
-  env: { ...process.env, HANDBOOK_KNOWLEDGE_DIR: knowledge },
 });
 
 await cp(join(root, 'assets'), join(dist, 'assets'), { recursive: true });
@@ -41,5 +37,3 @@ for (const [name, stylesheets] of Object.entries(webFonts)) {
   if (!fontFiles.size) throw new Error('No web font files found for ' + name);
   await Promise.all([...fontFiles].map(file => cp(join(source, 'files', file), join(destination, 'files', file))));
 }
-await writeFile(join(dist, 'assets', 'catalog.json'), JSON.stringify(catalog));
-console.log('Built ' + catalog.length + ' catalog entries.');

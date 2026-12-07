@@ -120,7 +120,7 @@ document.addEventListener('click', event => {
   if (!compact.matches) return;
   if (event.detail === 0 && (panelId === 'article-sidebar' || panelId === 'article-outline')) {
     const panel = document.getElementById(panelId);
-    if (panel && isPopoverOpen(panel)) panel.querySelector('a')?.focus();
+    if (panel && isPopoverOpen(panel)) panel.querySelector<HTMLElement>('input:checked, a')?.focus();
   }
 
   const link = target?.closest<HTMLAnchorElement>('#article-sidebar a');
@@ -168,7 +168,7 @@ function observeArticleScroll() {
 const cancelSidebarSwipe = bindSidebarSwipe('article-sidebar', {
   touchOnly: true,
   isOpen: sidebar => compact.matches ? isPopoverOpen(sidebar) : !sidebarCollapsed,
-  width: sidebar => compact.matches ? sidebar.offsetWidth : sidebar.querySelector('ul')?.offsetWidth ?? 0,
+  width: sidebar => compact.matches ? sidebar.offsetWidth : sidebar.querySelector<HTMLElement>('.sidebar-navigation')?.offsetWidth ?? 0,
   onDragStart(sidebar) {
     if (!compact.matches) sidebar.closest('.article-layout')?.setAttribute('data-sidebar-animate', '');
   },

@@ -1,5 +1,6 @@
 ---
-import { localArticle, repository, sitePath } from '../site.mjs';
+import { loadCatalog } from '../articles.mjs';
+import { sitePath } from '../site.mjs';
 
 interface Props {
   id: string;
@@ -10,19 +11,76 @@ interface Props {
 
 const { id, class: className, currentHref, popover = false } = Astro.props;
 const base = sitePath(import.meta.env.BASE_URL);
-const links = [
-  { label: '一代养殖攻略', href: base + localArticle('game-1/guide/farming-guide.md') },
-  { label: '二代养殖攻略', href: base + localArticle('game-2/guide/farming-guide.md') },
-  { label: '全系列术语表', href: base + localArticle('general/terminology.md') },
-  { label: 'GitHub 资料索引', href: repository + '/blob/main/_INDEX.md' },
-];
+const links = (await loadCatalog()).map(({ title, url, edition }) => ({ title, href: base + url, edition }));
+const editionLinks = links.filter(({ edition }) => edition !== 'general');
+const generalLinks = links.filter(({ edition }) => edition === 'general');
+const currentEdition = editionLinks.find(({ href }) => href === currentHref)?.edition;
+const selectedEdition = currentEdition ?? 'game-1';
+const editions = [['game-1', '一代'], ['game-2', '二代']];
 ---
 
 <nav id={id} class:list={['home-menu', className]} data-popover-panel={popover ? '' : undefined} inert={popover} aria-label="侧栏导航">
   <slot name="header" />
-  <ul>
-    {links.map(({ label, href }) =>
-      <li><a class="motion-feedback" href={href} aria-current={href === currentHref ? 'page' : undefined}>{label}</a></li>
+  <div class="sidebar-navigation">
+    <div class="sidebar-edition" role="radiogroup" aria-label="文章分区" data-current-edition={currentEdition}>
+      {editions.map(([edition, label]) => (
+        <label>
+          <input type="radio" name="sidebar-edition" value={edition} checked={edition === selectedEdition} />
+          {label}
+        </label>
+      ))}
+    </div>
+    <ul class="sidebar-edition-links" aria-label="分区文章">
+      {editionLinks.map(({ title, href, edition }) => (
+        <li data-edition={edition}>
+          <a class="motion-feedback" href={href} aria-current={href === currentHref ? 'page' : undefined}>{title}</a>
+        </li>
+      ))}
+    </ul>
+    {generalLinks.length > 0 && (
+      <ul class="sidebar-general-links" aria-label="通用文章">
+        {generalLinks.map(({ title, href }) => (
+          <li><a class="motion-feedback" href={href} aria-current={href === currentHref ? 'page' : undefined}>{title}</a></li>
+        ))}
+      </ul>
     )}
-  </ul>
+  </div>
 </nav>
+
+<script>
+  const storageKey = 'ranching-handbook-edition';
+  let rememberedEdition = 'game-1';
+
+  try {
+    if (sessionStorage.getItem(storageKey) === 'game-2') rememberedEdition = 'game-2';
+  } catch {
+    // Keep the in-memory selection when storage is unavailable.
+  }
+
+  function rememberEdition(edition: string) {
+    rememberedEdition = edition;
+    try {
+      sessionStorage.setItem(storageKey, edition);
+    } catch {
+      // The selection still follows in-site navigation.
+    }
+  }
+
+  function syncEdition() {
+    const switcher = document.querySelector<HTMLElement>('.sidebar-edition');
+    if (!switcher) return;
+    const currentEdition = switcher.dataset.currentEdition;
+    if (currentEdition) rememberEdition(currentEdition);
+    const option = switcher.querySelector<HTMLInputElement>(`input[value="${rememberedEdition}"]`);
+    if (option) option.checked = true;
+  }
+
+  syncEdition();
+  document.addEventListener('astro:after-swap', syncEdition);
+  document.addEventListener('change', event => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.matches('.sidebar-edition input')) {
+      rememberEdition(input.value);
+    }
+  });
+</script>
