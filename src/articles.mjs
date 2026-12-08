@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 import GithubSlugger from 'github-slugger';
 import MarkdownIt from 'markdown-it';
 import { iconStackLayout } from './article-icon-layout.mjs';
-import { localArticle } from './site.mjs';
+import { localArticle, sitePath } from './site.mjs';
 
 const content = import.meta.glob('../content/**/*.md', { query: '?raw', import: 'default' });
 const contentRoot = '../content/';
@@ -106,6 +106,7 @@ async function readArticle(path) {
 }
 
 function renderArticle({ path, title, body }) {
+  const articleDirectory = posix.dirname(localArticle(path));
   const env = {};
   const tokens = markdown.parse(body, env);
   const slugger = new GithubSlugger();
@@ -136,6 +137,13 @@ function renderArticle({ path, title, body }) {
 
     for (const child of token.children ?? []) {
       if (child.type === 'image') {
+        const src = child.attrGet('src');
+        if (src && !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(src)) {
+          const pathname = src.split(/[?#]/, 1)[0];
+          const asset = posix.normalize(posix.join(articleDirectory, pathname));
+          // ClientRouter can insert the article before the browser has updated the page URL.
+          if (asset.startsWith('assets/')) child.attrSet('src', sitePath(import.meta.env.BASE_URL, asset + src.slice(pathname.length)));
+        }
         child.attrSet('loading', 'lazy');
         child.attrSet('decoding', 'async');
         if (isFirstTableCell && token.children.length === 1) child.meta = { ...child.meta, preview: true };
@@ -147,7 +155,7 @@ function renderArticle({ path, title, body }) {
       const rawPath = href.split(/[?#]/, 1)[0];
       const target = posix.normalize(posix.join(posix.dirname(path), decodeURI(rawPath)));
       if (articlePaths.has(target)) {
-        const relative = posix.relative(posix.dirname(localArticle(path)), localArticle(target));
+        const relative = posix.relative(articleDirectory, localArticle(target));
         child.attrSet('href', relative + href.slice(rawPath.length));
       }
     }
