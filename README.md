@@ -74,4 +74,4 @@ python -m http.server 8000 --directory dist
 
 本仓库的 `main` 更新时，GitHub Actions 构建并部署到 GitHub Pages。也可在 Actions 中手动运行 **Deploy handbook**。 [部署工作流](https://github.com/LatimerHL/ranching-handbook/actions/workflows/pages.yml)
 
-首页使用《史莱姆牧场 2》主题封面。站点为非商业粉丝内容，游戏权利归 Monomi Park, LLC 所有。[粉丝内容政策](https://www.slimerancher.com/fan-content-policy/)
+站点为非商业粉丝内容，本站所使用的《史莱姆牧场》系列游戏相关素材权利归 Monomi Park, LLC 所有。[粉丝内容政策](https://www.slimerancher.com/fan-content-policy/)
