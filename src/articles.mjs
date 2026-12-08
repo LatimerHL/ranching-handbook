@@ -1,28 +1,105 @@
 import { posix } from 'node:path';
 import GithubSlugger from 'github-slugger';
 import MarkdownIt from 'markdown-it';
+import { iconStackLayout } from './article-icon-layout.mjs';
 import { localArticle } from './site.mjs';
 
 const content = import.meta.glob('../content/**/*.md', { query: '?raw', import: 'default' });
+const contentRoot = '../content/';
 const editions = { 'game-1': '一代', 'game-2': '二代', general: '通用' };
-const categories = { ranch: '牧场与设施', world: '地图与探索', guides: '攻略' };
-const articles = new Map([
-  ['game-1/ranch/first-corral.md', '用一座牧栏和一块菜地跑通开局的第一轮收成。'],
-  ['game-2/world/first-trip.md', '从温室出发，用一趟短程往返认熟彩虹岛的家门口。'],
-  ['general/guides/ranch-checklist.md', '出门前和回家后各走一圈，把喂食、收成和背包整理顺手做完。'],
-]);
+const categories = { slimes: '史莱姆', ranch: '牧场与设施', world: '地图与探索', guides: '攻略' };
+const descriptions = {
+  'game-1/slimes.md': '小型史莱姆、大型史莱姆、活动限定史莱姆和结晶价格表。',
+  'game-2/world/first-trip.md': '从温室出发，用一趟短程往返认熟彩虹岛的家门口。',
+};
+const articlePaths = new Set(Object.keys(content).sort().map(path => path.slice(contentRoot.length)).filter(path => {
+  const [edition] = path.split('/');
+  return Object.hasOwn(editions, edition);
+}));
 const markdown = new MarkdownIt({ html: false });
+const renderImage = markdown.renderer.rules.image;
+markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
+  const token = tokens[index];
+  const src = token.attrGet('src');
+  const kind = /^#placeholder-(cover|icon)$/.exec(src)?.[1];
+  if (src?.includes('/game-1/icons/') && token.content) {
+    const label = markdown.utils.escapeHtml(token.content);
+    token.attrSet('alt', '');
+    const icon = renderer.renderToken(tokens, index, options);
+    const position = token.meta?.stackPosition;
+    const style = position ? ` style="grid-row-start:${position.row};grid-column-start:${position.column}"` : '';
+    return `<button class="article-table-icon" type="button" aria-label="${label}"${style}>${icon}</button>`;
+  }
+  if (!kind) {
+    const image = renderImage(tokens, index, options, env, renderer);
+    if (!token.meta?.preview) return image;
 
-async function readArticle(path, copy) {
-  const load = content['../content/' + path];
-  if (!load) throw new Error('Missing article ' + path);
+    env.hasImagePreview = true;
+    const label = markdown.utils.escapeHtml(token.attrGet('alt') || '图标');
+    return `<button class="article-image-zoom" type="button" aria-haspopup="dialog" aria-label="放大${label}">${image}</button>`;
+  }
+
+  const label = markdown.utils.escapeHtml(token.content);
+  const caption = kind === 'cover' ? '封面待补' : '图标';
+  return `<span class="image-placeholder image-placeholder-${kind}" role="img" aria-label="${label}待补">${caption}</span>`;
+};
+
+function groupTableIcons(token, firstBodyRow) {
+  const isIcon = child => child.type === 'image' && child.content && child.attrGet('src')?.includes('/game-1/icons/');
+  const firstIcon = token.children.findIndex(isIcon);
+  if (firstIcon < 0) return;
+
+  const tail = token.children.slice(firstIcon);
+  if (!tail.every(child => isIcon(child) || (child.type === 'text' && !child.content.trim()))) return;
+
+  const icons = tail.filter(isIcon);
+  const zones = icons.every(icon => icon.attrGet('src').includes('/game-1/icons/zones/'));
+  if (firstBodyRow && !zones) return;
+
+  const { columns, positions } = iconStackLayout(icons.length);
+  const open = new token.constructor('span_open', 'span', 1);
+  open.attrSet('class', zones ? 'article-icon-stack article-zone-icons' : 'article-icon-stack');
+  open.attrSet('style', `--stack-tracks:${2 * columns}`);
+  icons.forEach((icon, index) => {
+    icon.meta = { ...icon.meta, stackPosition: positions[index] };
+  });
+  const close = new token.constructor('span_close', 'span', -1);
+  token.children.splice(firstIcon, tail.length, open, ...icons, close);
+}
+
+function formatDanger(token) {
+  const [first, ...rest] = token.children;
+  const match = first?.type === 'text' && /^(有害|敌对)(?:[，：,:]\s*|(?=\s|$))/.exec(first.content);
+  if (!match) return;
+
+  const label = new token.constructor('strong_open', 'strong', 1);
+  label.attrSet('class', 'article-danger-label');
+  label.attrSet('data-danger', match[1] === '有害' ? 'harmful' : 'hostile');
+  const status = new token.constructor('text', '', 0);
+  status.content = match[1];
+  token.children = [label, status, new token.constructor('strong_close', 'strong', -1)];
+
+  first.content = first.content.slice(match[0].length).trimStart();
+  if (first.content || rest.length) {
+    const detail = new token.constructor('small_open', 'small', 1);
+    detail.attrSet('class', 'article-danger-detail');
+    token.children.push(detail, first, ...rest, new token.constructor('small_close', 'small', -1));
+  }
+}
+
+async function readArticle(path) {
+  const load = content[contentRoot + path];
   const text = (await load()).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  const heading = /^# +(.+)\n/.exec(text);
+  const heading = /^# +(.+)(?:\n|$)/.exec(text);
   if (!heading) throw new Error('Missing H1 in ' + path);
 
-  const [edition, category] = path.split('/');
+  const [edition, group, ...children] = path.split('/');
+  const folder = children.length ? group : undefined;
+  const category = folder ?? group.replace(/\.md$/, '');
+  const categoryName = Object.hasOwn(categories, category) ? categories[category] : folder;
   return {
-    path, edition, category, copy,
+    path, edition, folder, category, categoryName,
+    copy: descriptions[path],
     title: heading[1].trim(),
     body: text.slice(heading[0].length).trim(),
   };
@@ -34,8 +111,16 @@ function renderArticle({ path, title, body }) {
   const slugger = new GithubSlugger();
   slugger.slug(title);
   const outline = [];
+  let firstBodyRow = false;
+  let column = -1;
+  let dangerColumn = -1;
 
   for (const [i, token] of tokens.entries()) {
+    if (token.type === 'table_open') dangerColumn = -1;
+    if (token.type === 'tr_open') column = -1;
+    if (token.type === 'th_open' || token.type === 'td_open') column++;
+    if (token.type === 'tbody_open') firstBodyRow = true;
+    if (token.type === 'tr_close') firstBodyRow = false;
     if (token.type === 'heading_open') {
       const title = tokens[i + 1].children.map(child => child.content).join('');
       const id = slugger.slug(title);
@@ -43,10 +128,17 @@ function renderArticle({ path, title, body }) {
       if (token.tag === 'h2') outline.push({ title, id });
     }
 
+    const isTableCell = token.type === 'inline' && tokens[i - 1]?.type === 'td_open';
+    const isFirstTableCell = isTableCell && tokens[i - 2]?.type === 'tr_open';
+    if (token.type === 'inline' && tokens[i - 1]?.type === 'th_open' && token.content.trim() === '危险性') dangerColumn = column;
+    if (isTableCell && column === dangerColumn) formatDanger(token);
+    if (isTableCell && !isFirstTableCell) groupTableIcons(token, firstBodyRow);
+
     for (const child of token.children ?? []) {
       if (child.type === 'image') {
         child.attrSet('loading', 'lazy');
         child.attrSet('decoding', 'async');
+        if (isFirstTableCell && token.children.length === 1) child.meta = { ...child.meta, preview: true };
       }
       if (child.type !== 'link_open') continue;
 
@@ -54,25 +146,26 @@ function renderArticle({ path, title, body }) {
       if (!href || /^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(href)) continue;
       const rawPath = href.split(/[?#]/, 1)[0];
       const target = posix.normalize(posix.join(posix.dirname(path), decodeURI(rawPath)));
-      if (articles.has(target)) {
+      if (articlePaths.has(target)) {
         const relative = posix.relative(posix.dirname(localArticle(path)), localArticle(target));
         child.attrSet('href', relative + href.slice(rawPath.length));
       }
     }
   }
 
-  return { outline, html: markdown.renderer.render(tokens, markdown.options, env) };
+  const html = markdown.renderer.render(tokens, markdown.options, env);
+  return { outline, html, hasImagePreview: env.hasImagePreview };
 }
 
 function loadEntries() {
-  return Promise.all([...articles].map(([path, copy]) => readArticle(path, copy)));
+  return Promise.all([...articlePaths].map(readArticle));
 }
 
 export async function loadCatalog() {
   const entries = await loadEntries();
-  return entries.map(({ title, path, edition, category }) => ({
-    title, edition, category, url: localArticle(path),
-    editionName: editions[edition], categoryName: categories[category], inHandbook: true,
+  return entries.map(({ title, path, edition, folder, category, categoryName }) => ({
+    title, edition, folder, category, categoryName, url: localArticle(path),
+    editionName: editions[edition], inHandbook: true,
   }));
 }
 
@@ -83,7 +176,7 @@ export async function loadArticles() {
     title: entry.title,
     copy: entry.copy,
     edition: editions[entry.edition],
-    category: categories[entry.category],
+    category: entry.categoryName,
     ...renderArticle(entry),
   }));
 }

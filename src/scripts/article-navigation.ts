@@ -1,12 +1,13 @@
-import { navigate } from 'astro:transitions/client';
 import { closePopover, isPopoverOpen, openPopover } from './input-shim';
 import { bindSidebarSwipe } from './sidebar-swipe';
 
 // Keep in sync with the compact article layout in assets/style.css.
 const compact = matchMedia('(orientation: portrait)');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+type OutlineItem = { link: HTMLAnchorElement; heading: HTMLElement };
 let sidebarCollapsed = false;
-let outlineScroll: AbortController | undefined;
+let outlineItems: OutlineItem[] = [];
+let currentOutlineLink: HTMLAnchorElement | undefined;
 
 function updateDesktopSidebar(sidebar: HTMLElement) {
   sidebar.closest('.article-layout')?.toggleAttribute('data-sidebar-collapsed', sidebarCollapsed);
@@ -33,68 +34,68 @@ function syncLayout() {
   if (!compact.matches) updateDesktopSidebar(sidebar);
 }
 
-function cancelOutlineScroll() {
-  outlineScroll?.abort();
-  outlineScroll = undefined;
+function articleScrollport() {
+  const port = document.querySelector<HTMLElement>('.article-scrollport');
+  return port && getComputedStyle(port).position === 'relative' ? port : null;
 }
 
-async function scrollToOutline(link: HTMLAnchorElement, heading: HTMLElement) {
-  cancelOutlineScroll();
-  const controller = new AbortController();
-  outlineScroll = controller;
-  const { signal } = controller;
-  const from = window.scrollY;
-  heading.tabIndex = -1;
+function headingOffset(heading: HTMLElement, scroller: Element) {
+  // Layout offsets stay stable while the article entrance animation translates the page content.
+  let top = heading.offsetTop;
+  for (let parent = heading.offsetParent; parent instanceof HTMLElement && parent !== scroller; parent = parent.offsetParent) {
+    top += parent.offsetTop + parent.clientTop;
+  }
+  return top;
+}
 
-  // Let Astro record the previous scroll position and update the fragment before animating.
-  if (location.hash !== link.hash) await navigate(link.href, { sourceElement: link });
-  if (signal.aborted || !heading.isConnected) return;
+function scrollToArticleTop() {
+  (articleScrollport() ?? document.scrollingElement)?.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
 
-  const root = document.documentElement;
-  const scroller = document.scrollingElement ?? root;
-  const inset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
-  const destination = heading.getBoundingClientRect().top + window.scrollY - inset;
-  const to = Math.max(0, Math.min(destination, scroller.scrollHeight - scroller.clientHeight));
-  const distance = to - from;
-  const scroll = (top: number) => window.scrollTo({ top, behavior: 'instant' });
-  const finish = () => {
-    heading.scrollIntoView({ block: 'start', behavior: 'instant' });
-    heading.focus({ preventScroll: true });
-    outlineScroll = undefined;
-  };
+let saveScrollTimer = 0;
+function rememberArticleScroll() {
+  clearTimeout(saveScrollTimer);
+  const port = articleScrollport();
+  const state = history.state;
+  if (!port || !state) return;
+  const offset = Math.max(0, Math.min(port.scrollTop, port.scrollHeight - port.clientHeight));
+  if (state.articleScrollTop !== offset) history.replaceState({ ...state, articleScrollTop: offset }, '');
+}
 
-  if (reduceMotion.matches || Math.abs(distance) < 2) {
-    finish();
+function restoreArticleScroll() {
+  const offset = history.state?.articleScrollTop;
+  if (typeof offset === 'number') articleScrollport()?.scrollTo({ top: offset, behavior: 'instant' });
+}
+
+document.addEventListener('click', event => {
+  if (!(event.target instanceof Element) || event.defaultPrevented || event.button !== 0 ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+  if (event.target.closest('#article-sidebar a[aria-current="page"]')) {
+    event.preventDefault();
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    scrollToArticleTop();
+    if (compact.matches) document.getElementById('article-sidebar-toggle')?.focus({ preventScroll: true });
     return;
   }
 
-  scroll(from);
-  const duration = Math.min(760, 300 + Math.abs(distance) * .08);
-  let start: number | undefined;
-  const draw = (now: number) => {
-    if (signal.aborted) return;
-    if (location.href !== link.href) {
-      cancelOutlineScroll();
-      return;
-    }
-    start ??= now;
-    const time = (now - start) / duration;
-    if (time >= 1) {
-      finish();
-      return;
-    }
-    const eased = time < .5 ? 4 * time ** 3 : 1 - (-2 * time + 2) ** 3 / 2;
-    scroll(from + distance * eased);
-    requestAnimationFrame(draw);
-  };
-  requestAnimationFrame(draw);
-}
+  const link = event.target.closest<HTMLAnchorElement>('#article-outline a');
+  if (!link) return;
+  const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+  if (!heading) return;
+
+  // Prepare the target before the router follows the fragment.
+  rememberArticleScroll();
+  heading.tabIndex = -1;
+  const outline = link.closest<HTMLElement>('#article-outline');
+  if (compact.matches && outline) requestAnimationFrame(() => closePopover(outline));
+  queueArticleScroll();
+}, { capture: true });
 
 document.addEventListener('click', event => {
   const target = event.target as Element | null;
   if (target?.closest('#article-back-to-top')) {
-    cancelOutlineScroll();
-    window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    scrollToArticleTop();
     document.getElementById('article-sidebar-toggle')?.focus({ preventScroll: true });
     return;
   }
@@ -106,21 +107,13 @@ document.addEventListener('click', event => {
     return;
   }
 
-  const outlineLink = target?.closest<HTMLAnchorElement>('#article-outline a');
-  if (outlineLink && !event.defaultPrevented && event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-    const heading = document.getElementById(decodeURIComponent(outlineLink.hash.slice(1)));
-    if (!heading) return;
-    event.preventDefault();
-    const outline = document.getElementById('article-outline');
-    if (compact.matches && outline) closePopover(outline);
-    void scrollToOutline(outlineLink, heading);
-    return;
-  }
-
   if (!compact.matches) return;
   if (event.detail === 0 && (panelId === 'article-sidebar' || panelId === 'article-outline')) {
     const panel = document.getElementById(panelId);
-    if (panel && isPopoverOpen(panel)) panel.querySelector<HTMLElement>('input:checked, a')?.focus();
+    if (panel && isPopoverOpen(panel)) {
+      const focus = panel.querySelector<HTMLElement>('[aria-current="location"]') ?? panel.querySelector<HTMLElement>('input:checked, a');
+      focus?.focus();
+    }
   }
 
   const link = target?.closest<HTMLAnchorElement>('#article-sidebar a');
@@ -129,23 +122,60 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
-  cancelOutlineScroll();
   if (event.key !== 'Escape') return;
   const panel = document.activeElement?.closest('#article-sidebar.is-open, #article-outline.is-open, #article-theme.is-open');
   if (panel) document.getElementById(panel.id + '-toggle')?.focus();
 }, { capture: true });
 
+function updateOutlineLocation(offset: number, distance: number, scroller: Element) {
+  if (!outlineItems.length) return;
+  const readingTop = offset + (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0);
+  const atEnd = distance - offset <= 1;
+  // Near the bottom, multiple headings may share the same reachable scroll position.
+  const anchored = atEnd
+    ? outlineItems.find(({ link, heading }) => link.hash === location.hash && headingOffset(heading, scroller) >= readingTop - 1)
+    : undefined;
+  const visible = atEnd && distance > 1
+    ? outlineItems.at(-1)
+    : outlineItems.findLast(({ heading }) => headingOffset(heading, scroller) <= readingTop + 1);
+  const { link } = anchored ?? visible ?? outlineItems[0];
+
+  const item = link.parentElement;
+  const list = item?.parentElement;
+  if (item && list) {
+    const top = `${item.offsetTop}px`;
+    const height = `${item.offsetHeight}px`;
+    if (list.style.getPropertyValue('--outline-marker-top') !== top) list.style.setProperty('--outline-marker-top', top);
+    if (list.style.getPropertyValue('--outline-marker-height') !== height) list.style.setProperty('--outline-marker-height', height);
+  }
+  if (currentOutlineLink === link) return;
+
+  currentOutlineLink?.removeAttribute('aria-current');
+  currentOutlineLink = link;
+  link.setAttribute('aria-current', 'location');
+
+  const outline = link.closest<HTMLElement>('#article-outline');
+  if (!outline || outline.scrollHeight <= outline.clientHeight) return;
+  const itemBounds = link.getBoundingClientRect();
+  const outlineBounds = outline.getBoundingClientRect();
+  const offsetWithinOutline = itemBounds.top < outlineBounds.top
+    ? itemBounds.top - outlineBounds.top
+    : Math.max(0, itemBounds.bottom - outlineBounds.bottom);
+  outline.scrollTop += offsetWithinOutline;
+}
+
 let scrollFrame = 0;
-function queueScrollProgress() {
+function queueArticleScroll() {
   if (scrollFrame) return;
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0;
     const button = document.getElementById('article-back-to-top');
-    const scroller = document.scrollingElement;
+    const scroller = articleScrollport() ?? document.scrollingElement;
     if (!button || !scroller) return;
 
     const distance = scroller.scrollHeight - scroller.clientHeight;
-    const offset = scroller.scrollTop;
+    const offset = Math.max(0, Math.min(scroller.scrollTop, distance));
+    updateOutlineLocation(offset, distance, scroller);
     button.hidden = distance <= 0 || offset < Math.min(320, distance / 2);
     if (button.hidden) return;
 
@@ -157,12 +187,22 @@ function queueScrollProgress() {
   });
 }
 
-const scrollSize = new ResizeObserver(queueScrollProgress);
+const scrollSize = new ResizeObserver(queueArticleScroll);
 function observeArticleScroll() {
   scrollSize.disconnect();
+  currentOutlineLink?.removeAttribute('aria-current');
+  currentOutlineLink = undefined;
+  outlineItems = Array.from(document.querySelectorAll<HTMLAnchorElement>('#article-outline a')).flatMap(link => {
+    const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    return heading ? [{ link, heading }] : [];
+  });
   if (!document.getElementById('article-back-to-top')) return;
   scrollSize.observe(document.body);
-  queueScrollProgress();
+  const layout = document.querySelector('.article-layout');
+  if (layout) scrollSize.observe(layout);
+  const outlineList = document.querySelector('#article-outline ul');
+  if (outlineList) scrollSize.observe(outlineList);
+  queueArticleScroll();
 }
 
 const cancelSidebarSwipe = bindSidebarSwipe('article-sidebar', {
@@ -187,13 +227,25 @@ compact.addEventListener('change', () => {
 });
 document.addEventListener('astro:after-swap', syncLayout);
 document.addEventListener('astro:after-swap', observeArticleScroll);
-document.addEventListener('astro:before-preparation', () => {
+document.addEventListener('astro:before-preparation', event => {
+  clearTimeout(saveScrollTimer);
+  if (event.navigationType !== 'traverse') rememberArticleScroll();
   cancelSidebarSwipe();
-  cancelOutlineScroll();
   const sidebar = document.getElementById('article-sidebar');
   if (compact.matches && sidebar && isPopoverOpen(sidebar)) closePopover(sidebar);
 });
-window.addEventListener('pointerdown', cancelOutlineScroll, { passive: true });
-window.addEventListener('wheel', cancelOutlineScroll, { passive: true });
-window.addEventListener('scroll', queueScrollProgress, { passive: true });
-window.addEventListener('resize', queueScrollProgress);
+document.addEventListener('astro:page-load', restoreArticleScroll);
+document.addEventListener('scroll', event => {
+  if (event.target instanceof HTMLElement && event.target.matches('.article-scrollport')) {
+    clearTimeout(saveScrollTimer);
+    saveScrollTimer = window.setTimeout(rememberArticleScroll, 180);
+  } else if (event.target !== document) return;
+  queueArticleScroll();
+}, { capture: true, passive: true });
+window.addEventListener('popstate', () => {
+  clearTimeout(saveScrollTimer);
+  const current = document.querySelector<HTMLAnchorElement>('#article-sidebar a[aria-current="page"]');
+  if (current?.pathname === location.pathname) requestAnimationFrame(restoreArticleScroll);
+});
+window.addEventListener('resize', queueArticleScroll);
+window.addEventListener('hashchange', queueArticleScroll);

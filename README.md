@@ -4,7 +4,7 @@
 
 - [手册网站](https://latimerhl.github.io/ranching-handbook/)
 
-首页和站内文章由 Astro 构建，共用 `BaseLayout` 的页面转场、字体和主题。文章放在本仓库的 `content/`，按 `game-1/`、`game-2/` 和 `general/` 分目录。新增文章时，用一级标题写文章名，用二级标题划分本页目录，再到 `src/articles.mjs` 登记 Markdown 路径和导语。侧栏按登记顺序显示文章。文章之间可以用相对路径链接到对应的 `.md` 文件。
+首页和站内文章由 Astro 构建，共用 `BaseLayout` 的页面转场、字体和主题。站点自动读取 `content/game-1/`、`content/game-2/` 和 `content/general/` 下的 Markdown。直接放在这些目录下的文章在侧栏平铺，子目录下的文章归入默认收起的抽屉。用一级标题写文章名，用二级标题划分本页目录。需要导语时，可以在 `src/articles.mjs` 中添加。文章之间可以用相对路径链接到对应的 `.md` 文件。
 
 通用动效在 `src/styles/motion.css` 中定义。`motion-rise` 用于内容淡入上移，`motion-feedback` 用于按钮和链接的按压反馈。
 

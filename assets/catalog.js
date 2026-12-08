@@ -23,7 +23,7 @@ function appendResults() {
     label.className = 'result-title';
     label.textContent = entry.title;
     meta.className = 'result-meta';
-    meta.textContent = [entry.editionName, entry.categoryName].join(' · ');
+    meta.textContent = [entry.editionName, entry.categoryName].filter(Boolean).join(' · ');
     link.append(label, meta);
     item.append(link);
     fragment.append(item);
@@ -51,7 +51,7 @@ try {
   const response = await fetch(new URL('./catalog.json', import.meta.url));
   if (!response.ok) throw new Error('Catalog HTTP ' + response.status);
   catalog = (await response.json()).map(entry => ({
-    ...entry, search: normalize(entry.title + ' ' + entry.editionName + ' ' + entry.categoryName),
+    ...entry, search: normalize([entry.title, entry.editionName, entry.categoryName].filter(Boolean).join(' ')),
   }));
   filters.hidden = false;
   filters.addEventListener('submit', event => event.preventDefault());

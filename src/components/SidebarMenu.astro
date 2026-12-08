@@ -11,12 +11,26 @@ interface Props {
 
 const { id, class: className, currentHref, popover = false } = Astro.props;
 const base = sitePath(import.meta.env.BASE_URL);
-const links = (await loadCatalog()).map(({ title, url, edition }) => ({ title, href: base + url, edition }));
-const editionLinks = links.filter(({ edition }) => edition !== 'general');
-const generalLinks = links.filter(({ edition }) => edition === 'general');
-const currentEdition = editionLinks.find(({ href }) => href === currentHref)?.edition;
+const links = (await loadCatalog()).map(({ title, url, edition, folder, categoryName }) => ({
+  title, href: base + url, edition, folder, categoryName,
+}));
+const currentEdition = links.find(({ href, edition }) => href === currentHref && edition !== 'general')?.edition;
 const selectedEdition = currentEdition ?? 'game-1';
 const editions = [['game-1', '一代'], ['game-2', '二代']];
+const lists = [...editions, ['general', '通用']].map(([edition, label]) => ({
+  edition, label, entries: links.filter(link => link.edition === edition),
+}));
+
+function groupFolders(entries: typeof links) {
+  const folders = new Map<string, { title: string; links: typeof links }>();
+  for (const entry of entries) {
+    if (!entry.folder) continue;
+    const folder = folders.get(entry.folder) ?? { title: entry.categoryName ?? entry.folder, links: [] };
+    folder.links.push(entry);
+    folders.set(entry.folder, folder);
+  }
+  return [...folders.values()];
+}
 ---
 
 <nav id={id} class:list={['home-menu', className]} data-popover-panel={popover ? '' : undefined} inert={popover} aria-label="侧栏导航">
@@ -30,20 +44,29 @@ const editions = [['game-1', '一代'], ['game-2', '二代']];
         </label>
       ))}
     </div>
-    <ul class="sidebar-edition-links" aria-label="分区文章">
-      {editionLinks.map(({ title, href, edition }) => (
-        <li data-edition={edition}>
-          <a class="motion-feedback" href={href} aria-current={href === currentHref ? 'page' : undefined}>{title}</a>
-        </li>
-      ))}
-    </ul>
-    {generalLinks.length > 0 && (
-      <ul class="sidebar-general-links" aria-label="通用文章">
-        {generalLinks.map(({ title, href }) => (
-          <li><a class="motion-feedback" href={href} aria-current={href === currentHref ? 'page' : undefined}>{title}</a></li>
+    {lists.filter(({ edition, entries }) => edition !== 'general' || entries.length).map(({ edition, label, entries }) => (
+      <ul class={edition === 'general' ? 'sidebar-general-links' : 'sidebar-edition-links'} data-edition={edition} aria-label={`${label}文章`}>
+        {entries.filter(({ folder }) => !folder).map(({ title, href }) => (
+          <li>
+            <a class="motion-feedback" href={href} aria-current={href === currentHref ? 'page' : undefined}>{title}</a>
+          </li>
+        ))}
+        {groupFolders(entries).map(({ title, links }) => (
+          <li>
+            <details class="sidebar-drawer" open={links.some(({ href }) => href === currentHref)}>
+              <summary class="motion-feedback">{title}</summary>
+              <div class="sidebar-drawer-content">
+                <ul>
+                  {links.map(({ title, href }) => (
+                    <li><a class="motion-feedback" href={href} aria-current={href === currentHref ? 'page' : undefined}>{title}</a></li>
+                  ))}
+                </ul>
+              </div>
+            </details>
+          </li>
         ))}
       </ul>
-    )}
+    ))}
   </div>
 </nav>
 
@@ -66,13 +89,21 @@ const editions = [['game-1', '一代'], ['game-2', '二代']];
     }
   }
 
+  function syncEditionPanels(navigation: HTMLElement, edition: string) {
+    for (const panel of navigation.querySelectorAll<HTMLElement>('.sidebar-edition-links')) {
+      panel.inert = panel.dataset.edition !== edition;
+    }
+  }
+
   function syncEdition() {
     const switcher = document.querySelector<HTMLElement>('.sidebar-edition');
-    if (!switcher) return;
+    const navigation = switcher?.closest<HTMLElement>('.sidebar-navigation');
+    if (!switcher || !navigation) return;
     const currentEdition = switcher.dataset.currentEdition;
     if (currentEdition) rememberEdition(currentEdition);
     const option = switcher.querySelector<HTMLInputElement>(`input[value="${rememberedEdition}"]`);
     if (option) option.checked = true;
+    syncEditionPanels(navigation, rememberedEdition);
   }
 
   syncEdition();
@@ -80,7 +111,11 @@ const editions = [['game-1', '一代'], ['game-2', '二代']];
   document.addEventListener('change', event => {
     const input = event.target;
     if (input instanceof HTMLInputElement && input.matches('.sidebar-edition input')) {
+      const navigation = input.closest<HTMLElement>('.sidebar-navigation');
+      if (!navigation) return;
       rememberEdition(input.value);
+      navigation.setAttribute('data-edition-animate', '');
+      syncEditionPanels(navigation, input.value);
     }
   });
 </script>

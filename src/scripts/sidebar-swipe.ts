@@ -65,12 +65,14 @@ export function bindSidebarSwipe(id: string, {
     reset();
     suppressClick = false;
     if (touchOnly && event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('dialog[open]')) return;
     const drawer = document.getElementById(id);
     if (!drawer) return;
     const open = isOpen(drawer);
     const limit = open ? drawer.getBoundingClientRect().right + 8 : edgeWidth;
     if (event.clientX > limit) return;
-    const scroller = (event.target as Element | null)?.closest?.('table, pre');
+    const scroller = target?.closest('table, pre, .article-table-header-scroll');
     if (scroller && scroller.scrollWidth > scroller.clientWidth) return;
 
     const drawerWidth = width(drawer);
