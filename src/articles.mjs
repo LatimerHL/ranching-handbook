@@ -9,7 +9,7 @@ const contentRoot = '../content/';
 const editions = { 'game-1': '一代', 'game-2': '二代', general: '通用' };
 const categories = { slimes: '史莱姆', ranch: '牧场与设施', world: '地图与探索', guides: '攻略' };
 const descriptions = {
-  'game-1/slimes.md': '小型史莱姆、大型史莱姆、活动限定史莱姆和结晶价格表。',
+  'game-1/slimes.md': '弹嘟嘟！',
   'game-2/world/first-trip.md': '从温室出发，用一趟短程往返认熟彩虹岛的家门口。',
 };
 const articlePaths = new Set(Object.keys(content).sort().map(path => path.slice(contentRoot.length)).filter(path => {

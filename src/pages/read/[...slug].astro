@@ -16,6 +16,7 @@ const { article } = Astro.props;
 const home = sitePath(import.meta.env.BASE_URL);
 const articleHref = home + localArticle(article.path);
 const hasOutline = article.outline.length > 0;
+const background = article.path === 'game-1/slimes.md' ? home + 'assets/game-1/loading-bg.webp' : undefined;
 ---
 
 <BaseLayout title={article.title + ' · 牧场笔记'} description={article.copy ?? article.title} pageClass="article-page" themeColor="#ffffff">
@@ -42,7 +43,8 @@ const hasOutline = article.outline.length > 0;
     </nav>
   </header>
   <div class="article-scrollport">
-    <div class="article-layout">
+    <div class:list={['article-layout', { 'article-layout-with-background': background }]}
+      style={background && `--article-background: url("${background}")`}>
       <div class="article-sidebar-scrim" data-popover-scrim="article-sidebar" aria-hidden="true"></div>
       <SidebarMenu id="article-sidebar" class="article-sidebar" currentHref={articleHref} />
       <div class="article-reading">

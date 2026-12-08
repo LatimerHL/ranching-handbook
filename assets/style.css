@@ -256,6 +256,19 @@ button, input, select { font: inherit; }
   flex-grow: 1;
   background: var(--article-reading-surface);
 }
+.article-layout-with-background {
+  --article-background-height: max(27rem, 56.25vw);
+  --article-background-tint: color-mix(in srgb, var(--article-reading-surface) 86%, transparent);
+  background-image:
+    linear-gradient(var(--article-background-tint) 55%, var(--article-reading-surface)),
+    var(--article-background);
+  background-size: 100% var(--article-background-height), auto var(--article-background-height);
+  background-position: center top, 65% top;
+  background-repeat: no-repeat;
+}
+:root[data-theme="dark"] .article-layout-with-background {
+  --article-background-tint: color-mix(in srgb, var(--article-reading-surface) 78%, transparent);
+}
 .article-reading {
   min-inline-size: 0;
   max-inline-size: 90rem;
