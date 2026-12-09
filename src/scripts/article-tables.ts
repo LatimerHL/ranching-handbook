@@ -32,10 +32,26 @@ function bindArticleTables() {
   inputObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-input'] });
   finePointer.addEventListener('change', updateInput, { signal: events.signal });
 
+  const positionTableControls = () => {
+    for (const position of controlPositions) position();
+  };
   document.addEventListener('scroll', event => {
     if (event.target !== document && !(event.target instanceof HTMLElement && event.target.matches('.article-scrollport'))) return;
-    for (const position of controlPositions) position();
+    positionTableControls();
   }, { signal: events.signal, passive: true, capture: true });
+  let headerFrame = 0;
+  const root = document.documentElement;
+  const syncFallbackClip = () => {
+    headerFrame = 0;
+    positionTableControls();
+    const moving = root.getAnimations().some(animation =>
+      'transitionProperty' in animation && animation.transitionProperty === '--article-header-reveal');
+    if (moving) headerFrame = requestAnimationFrame(syncFallbackClip);
+  };
+  const headerObserver = nativeClipping ? undefined : new MutationObserver(() => {
+    if (!headerFrame) headerFrame = requestAnimationFrame(syncFallbackClip);
+  });
+  headerObserver?.observe(root, { attributes: true, attributeFilter: ['data-article-header-hidden'] });
 
   for (const table of tables) {
     const frame = document.createElement('div');
@@ -180,6 +196,8 @@ function bindArticleTables() {
     events.abort();
     observe.disconnect();
     inputObserver.disconnect();
+    headerObserver?.disconnect();
+    cancelAnimationFrame(headerFrame);
     unbind = undefined;
   };
 }

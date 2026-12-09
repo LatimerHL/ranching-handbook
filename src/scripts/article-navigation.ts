@@ -2,14 +2,47 @@ import { closePopover, isPopoverOpen, openPopover } from './input-shim';
 import { bindSidebarSwipe } from './sidebar-swipe';
 import { articleHeadingId } from '../site.mjs';
 
-// Keep in sync with the compact article layout in assets/style.css.
-const compact = matchMedia('(orientation: portrait)');
+const portrait = matchMedia('(orientation: portrait)');
+// Keep in sync with the short viewport rules in assets/style.css.
+const shortViewport = matchMedia('(max-height: 32rem)');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const outlineMinWidthRem = 48;
+const headerScrollThreshold = 16;
 type OutlineItem = { link: HTMLAnchorElement; heading: HTMLElement };
 let sidebarCollapsed = false;
 let outlineItems: OutlineItem[] = [];
 let currentOutlineLink: HTMLAnchorElement | undefined;
 let handledFragment = '';
+let previousHeaderScroll: number | undefined;
+let headerTravel = 0;
+let articleJump = false;
+
+function revealArticleHeader() {
+  document.documentElement.removeAttribute('data-article-header-hidden');
+  headerTravel = 0;
+}
+
+function syncHeaderPosition(offset: number) {
+  const delta = offset - (previousHeaderScroll ?? offset);
+  previousHeaderScroll = offset;
+  if (!shortViewport.matches || document.querySelector(
+    '#article-sidebar-toggle[aria-expanded="true"], #article-outline.is-open, #article-theme.is-open, .top :focus-visible',
+  ) || document.documentElement.dataset.drawerDragging === 'article-sidebar') {
+    revealArticleHeader();
+    return;
+  }
+  if (articleJump) return;
+  if (offset <= headerScrollThreshold) {
+    revealArticleHeader();
+    return;
+  }
+  if (!delta) return;
+  if (Math.sign(delta) !== Math.sign(headerTravel)) headerTravel = 0;
+  headerTravel += delta;
+  if (Math.abs(headerTravel) < headerScrollThreshold) return;
+  document.documentElement.toggleAttribute('data-article-header-hidden', headerTravel > 0);
+  headerTravel = 0;
+}
 
 function updateDesktopSidebar(sidebar: HTMLElement) {
   sidebar.closest('.article-layout')?.toggleAttribute('data-sidebar-collapsed', sidebarCollapsed);
@@ -21,19 +54,33 @@ function setDesktopSidebar(sidebar: HTMLElement, open: boolean) {
   sidebar.closest('.article-layout')?.setAttribute('data-sidebar-animate', '');
   sidebarCollapsed = !open;
   updateDesktopSidebar(sidebar);
+  if (open) revealArticleHeader();
+}
+
+function setArticlePanelMode(panel: HTMLElement, popover: boolean) {
+  closePopover(panel);
+  panel.toggleAttribute('data-popover-panel', popover);
+  panel.inert = popover;
+}
+
+function syncOutlineLayout() {
+  const outline = document.getElementById('article-outline');
+  if (!outline?.parentElement) return;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const popover = portrait.matches || outline.parentElement.clientWidth < outlineMinWidthRem * rem;
+  if (outline.hasAttribute('data-popover-panel') !== popover) setArticlePanelMode(outline, popover);
 }
 
 function syncLayout() {
   const sidebar = document.getElementById('article-sidebar');
-  if (!sidebar) return;
-
-  for (const panel of [sidebar, document.getElementById('article-outline')]) {
-    if (!panel) continue;
-    closePopover(panel);
-    panel.toggleAttribute('data-popover-panel', compact.matches);
-    panel.inert = compact.matches;
+  if (sidebar) {
+    setArticlePanelMode(sidebar, portrait.matches);
+    if (!portrait.matches) updateDesktopSidebar(sidebar);
   }
-  if (!compact.matches) updateDesktopSidebar(sidebar);
+  syncOutlineLayout();
+  previousHeaderScroll = undefined;
+  articleJump = false;
+  revealArticleHeader();
 }
 
 function articleScroller() {
@@ -61,6 +108,7 @@ function headingOffset(heading: HTMLElement, scroller: Element) {
 }
 
 function scrollToArticleTop() {
+  keepHeaderDuringArticleJump();
   articleScroller()?.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 }
 
@@ -74,15 +122,43 @@ function rememberArticleScroll() {
   if (state.articleScrollTop !== offset) history.replaceState({ ...state, articleScrollTop: offset }, '');
 }
 
+function scheduleScrollSave() {
+  clearTimeout(saveScrollTimer);
+  saveScrollTimer = window.setTimeout(rememberArticleScroll, 180);
+}
+
+function keepHeaderDuringArticleJump(revealHeader = true) {
+  if (!shortViewport.matches) return;
+  // Keep the heading offset stable until the reader starts scrolling again.
+  articleJump = true;
+  headerTravel = 0;
+  if (revealHeader) revealArticleHeader();
+}
+
+function scrollToHeading(heading: HTMLElement, behavior: ScrollBehavior, revealHeader = true) {
+  const scroller = shortViewport.matches ? articleScroller() : null;
+  const header = scroller && document.querySelector<HTMLElement>('.article-page .top');
+  keepHeaderDuringArticleJump(revealHeader);
+  if (scroller && header) {
+    const inset = document.documentElement.hasAttribute('data-article-header-hidden')
+      ? parseFloat(getComputedStyle(header).paddingBlockStart)
+      : header.offsetHeight;
+    const gap = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    scroller.scrollTo({ top: headingOffset(heading, scroller) - inset - gap, behavior });
+  } else heading.scrollIntoView({ block: 'start', behavior });
+}
+
 function restoreArticleLocation() {
   handledFragment = location.hash;
   const offset = history.state?.articleScrollTop;
   if (typeof offset === 'number') {
+    keepHeaderDuringArticleJump();
     articleScroller()?.scrollTo({ top: offset, behavior: 'instant' });
     return;
   }
   // A resolved native fragment can make WebKit re-align the scrollport as images load.
-  articleHeading(handledFragment)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  const heading = articleHeading(handledFragment);
+  if (heading) scrollToHeading(heading, 'instant');
 }
 
 document.addEventListener('click', event => {
@@ -94,7 +170,7 @@ document.addEventListener('click', event => {
     if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
     handledFragment = '';
     scrollToArticleTop();
-    if (compact.matches) document.getElementById('article-sidebar-toggle')?.focus({ preventScroll: true });
+    if (portrait.matches) document.getElementById('article-sidebar-toggle')?.focus({ preventScroll: true });
     return;
   }
 
@@ -109,10 +185,10 @@ document.addEventListener('click', event => {
   const outline = link.closest<HTMLElement>('#article-outline');
   requestAnimationFrame(() => {
     if (!heading.isConnected || location.hash !== link.hash) return;
-    if (compact.matches && outline) closePopover(outline);
+    if (outline?.hasAttribute('data-popover-panel')) closePopover(outline);
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    scrollToHeading(heading, reduceMotion.matches ? 'instant' : 'smooth', !outline);
     queueArticleScroll();
   });
 }, { capture: true });
@@ -126,13 +202,12 @@ document.addEventListener('click', event => {
   }
   const panelId = target?.closest<HTMLButtonElement>('button[data-popover-target]')?.dataset.popoverTarget;
 
-  if (!compact.matches && panelId === 'article-sidebar') {
+  if (!portrait.matches && panelId === 'article-sidebar') {
     const sidebar = document.getElementById(panelId);
     if (sidebar) setDesktopSidebar(sidebar, sidebarCollapsed);
     return;
   }
 
-  if (!compact.matches) return;
   if (event.detail === 0 && (panelId === 'article-sidebar' || panelId === 'article-outline')) {
     const panel = document.getElementById(panelId);
     if (panel && isPopoverOpen(panel)) {
@@ -147,10 +222,22 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) resumeHeaderOnInput();
   if (event.key !== 'Escape') return;
   const panel = document.activeElement?.closest('#article-sidebar.is-open, #article-outline.is-open, #article-theme.is-open');
   if (panel) document.getElementById(panel.id + '-toggle')?.focus();
 }, { capture: true });
+
+document.addEventListener('focusin', event => {
+  if (event.target instanceof HTMLElement && event.target.closest('.article-page .top')) revealArticleHeader();
+});
+
+function resumeHeaderOnInput() {
+  articleJump = false;
+}
+
+window.addEventListener('wheel', resumeHeaderOnInput, { passive: true });
+document.addEventListener('pointerdown', resumeHeaderOnInput, { passive: true, capture: true });
 
 function updateOutlineLocation(offset: number, distance: number, scroller: Element) {
   if (!outlineItems.length) return;
@@ -200,6 +287,7 @@ function queueArticleScroll() {
 
     const distance = scroller.scrollHeight - scroller.clientHeight;
     const offset = Math.max(0, Math.min(scroller.scrollTop, distance));
+    syncHeaderPosition(offset);
     updateOutlineLocation(offset, distance, scroller);
     button.hidden = distance <= 0 || offset < Math.min(320, distance / 2);
     if (button.hidden) return;
@@ -212,7 +300,10 @@ function queueArticleScroll() {
   });
 }
 
-const scrollSize = new ResizeObserver(queueArticleScroll);
+const scrollSize = new ResizeObserver(() => {
+  syncOutlineLayout();
+  queueArticleScroll();
+});
 function observeArticleScroll() {
   scrollSize.disconnect();
   currentOutlineLink?.removeAttribute('aria-current');
@@ -223,8 +314,8 @@ function observeArticleScroll() {
   });
   if (!document.getElementById('article-back-to-top')) return;
   scrollSize.observe(document.body);
-  const layout = document.querySelector('.article-layout');
-  if (layout) scrollSize.observe(layout);
+  const reading = document.querySelector('.article-reading');
+  if (reading) scrollSize.observe(reading);
   const outlineList = document.querySelector('#article-outline ul');
   if (outlineList) scrollSize.observe(outlineList);
   queueArticleScroll();
@@ -232,13 +323,14 @@ function observeArticleScroll() {
 
 const cancelSidebarSwipe = bindSidebarSwipe('article-sidebar', {
   touchOnly: true,
-  isOpen: sidebar => compact.matches ? isPopoverOpen(sidebar) : !sidebarCollapsed,
-  width: sidebar => compact.matches ? sidebar.offsetWidth : sidebar.querySelector<HTMLElement>('.sidebar-navigation')?.offsetWidth ?? 0,
+  isOpen: sidebar => portrait.matches ? isPopoverOpen(sidebar) : !sidebarCollapsed,
+  width: sidebar => portrait.matches ? sidebar.offsetWidth : sidebar.querySelector<HTMLElement>('.sidebar-navigation')?.offsetWidth ?? 0,
   onDragStart(sidebar) {
-    if (!compact.matches) sidebar.closest('.article-layout')?.setAttribute('data-sidebar-animate', '');
+    revealArticleHeader();
+    if (!portrait.matches) sidebar.closest('.article-layout')?.setAttribute('data-sidebar-animate', '');
   },
   setOpen(sidebar, open) {
-    if (!compact.matches) setDesktopSidebar(sidebar, open);
+    if (!portrait.matches) setDesktopSidebar(sidebar, open);
     else if (open) openPopover(sidebar);
     else closePopover(sidebar);
   },
@@ -248,9 +340,15 @@ syncLayout();
 observeArticleScroll();
 // Restore on entry. The initial astro:page-load can arrive after the reader has started scrolling.
 queueMicrotask(restoreArticleLocation);
-compact.addEventListener('change', () => {
+portrait.addEventListener('change', () => {
   cancelSidebarSwipe();
   syncLayout();
+});
+shortViewport.addEventListener('change', () => {
+  articleJump = false;
+  previousHeaderScroll = undefined;
+  revealArticleHeader();
+  queueArticleScroll();
 });
 document.addEventListener('astro:after-swap', syncLayout);
 document.addEventListener('astro:after-swap', observeArticleScroll);
@@ -260,15 +358,16 @@ document.addEventListener('astro:before-preparation', event => {
   if (event.navigationType !== 'traverse') rememberArticleScroll();
   cancelSidebarSwipe();
   const sidebar = document.getElementById('article-sidebar');
-  if (compact.matches && sidebar && isPopoverOpen(sidebar)) closePopover(sidebar);
+  if (portrait.matches && sidebar && isPopoverOpen(sidebar)) closePopover(sidebar);
 });
 document.addEventListener('scroll', event => {
   if (event.target !== document && !(event.target instanceof HTMLElement && event.target.matches('.article-scrollport'))) return;
-  clearTimeout(saveScrollTimer);
-  saveScrollTimer = window.setTimeout(rememberArticleScroll, 180);
+  scheduleScrollSave();
   queueArticleScroll();
 }, { capture: true, passive: true });
-window.addEventListener('popstate', () => {
+window.addEventListener('popstate', event => {
+  // Astro can also emit a stateless popstate for the fragment click we are already handling.
+  if (event.state === null && location.hash === handledFragment) return;
   clearTimeout(saveScrollTimer);
   const current = document.querySelector<HTMLAnchorElement>('#article-sidebar a[aria-current="page"]');
   if (current?.pathname === location.pathname) {
@@ -277,10 +376,14 @@ window.addEventListener('popstate', () => {
   }
 });
 window.addEventListener('resize', queueArticleScroll);
+document.addEventListener('transitionend', event => {
+  if (event.target === document.documentElement && event.propertyName === '--article-header-reveal') queueArticleScroll();
+});
 window.addEventListener('hashchange', () => {
   if (location.hash !== handledFragment) {
     handledFragment = location.hash;
-    articleHeading(handledFragment)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const heading = articleHeading(handledFragment);
+    if (heading) scrollToHeading(heading, 'instant');
   }
   queueArticleScroll();
 });
