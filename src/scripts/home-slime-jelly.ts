@@ -30,7 +30,7 @@ const shake = [
 ];
 const shakeMs = 320;
 
-function playPartReaction(piece: Element): () => void {
+function playPartReaction(piece: Element): (finished: boolean) => void {
   const defaultCycles = piece.matches('[data-rig="flutter"]') ? 2 : 1;
   const tracks = [...piece.querySelectorAll('[data-poke-motion]')]
     .flatMap(part => {
@@ -38,21 +38,31 @@ function playPartReaction(piece: Element): () => void {
       return part.getAnimations().flatMap(animation => {
         const period = animation.effect?.getTiming().duration;
         return animation instanceof CSSAnimation && animation.playState === 'running' && typeof period === 'number'
-          ? [{ animation, rate: animation.playbackRate, boostRate: 2 * period * cycles / settleMs }]
+          ? [{ animation, extraTime: period * cycles }]
           : [];
       });
     });
 
-  // Add extra cycles to the existing animation while keeping its current pose. The sine-squared
-  // boost starts and ends at the idle speed.
   let frame = 0;
+  let applied = 0;
   const start = performance.now();
+  const advance = (progress: number) => {
+    // Seek along the CSS animation because repeated playback-rate changes can miss frames in
+    // WebKit. Integrating the sine-squared boost gives the same extra cycles at any frame rate.
+    const offset = progress - Math.sin(2 * Math.PI * progress) / (2 * Math.PI);
+    const delta = offset - applied;
+    if (delta === 0) return;
+    for (const { animation, extraTime } of tracks) {
+      const time = animation.currentTime;
+      if (animation.playState === 'running' && typeof time === 'number') {
+        animation.currentTime = time + extraTime * delta;
+      }
+    }
+    applied = offset;
+  };
   const speedUp = (now: number) => {
     const progress = Math.min(1, Math.max(0, (now - start) / settleMs));
-    const boost = Math.sin(Math.PI * progress) ** 2;
-    for (const { animation, rate, boostRate } of tracks) {
-      animation.updatePlaybackRate(rate + boostRate * boost);
-    }
+    advance(progress);
     if (progress < 1) frame = requestAnimationFrame(speedUp);
   };
   if (tracks.length) frame = requestAnimationFrame(speedUp);
@@ -66,9 +76,9 @@ function playPartReaction(piece: Element): () => void {
     { translate: restingTongue },
   ], { duration: settleMs });
 
-  return () => {
+  return finished => {
     cancelAnimationFrame(frame);
-    for (const { animation, rate } of tracks) animation.updatePlaybackRate(rate);
+    if (finished && tracks.length) advance(1);
     tongueAnimation?.cancel();
   };
 }
@@ -97,10 +107,10 @@ export function mountSlimeJelly(hero: HTMLElement): () => void {
       : body.animate(settle, { duration: settleMs, easing: 'linear' });
     const stopReaction = pickup ? undefined : playPartReaction(piece);
     hold(piece, 'jelly');
-    const done = () => {
+    const done = (event?: Event) => {
       if (running.get(body) !== cancel) return;
       running.delete(body);
-      stopReaction?.();
+      stopReaction?.(event?.type === 'finish');
       release(piece, 'jelly');
     };
     const cancel = () => {
