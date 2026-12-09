@@ -1,4 +1,5 @@
 :root {
+  view-transition-name: none;
   --motion-short: 170ms;
   --motion-medium: 280ms;
   --motion-long: 420ms;
@@ -36,7 +37,25 @@
   .loading-spinner { animation: loading-spin .8s linear infinite; }
 }
 
-main[data-page-content-hidden] { opacity: 0; }
+[data-page-content-hidden] { opacity: 0; }
+
+.page-transition-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.home-hero[data-page-scene-floating] .home-key-art > .home-key-art-frame {
+  will-change: transform;
+}
+
+/* Preserve the current pose while the complete illustration moves offscreen. */
+.home-hero[data-page-scene-floating="out"] .home-key-art * {
+  animation-play-state: paused !important;
+}
 
 .motion-rise {
   animation: rise-in var(--motion-long) var(--ease-enter) both;

@@ -1,17 +1,16 @@
-import { applyPreparedHomeGraphics, homeGraphicsReady, prepareCachedHomeMedia } from './home-media';
+import { prepareCachedHomeMedia } from './home-media';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const contentFadeDuration = 140;
+const sceneFadeDuration = 200;
+const maxSceneFrameTime = 1000 / 24;
 const contentSlideDistance = 16;
 const contentSlideOffset = `0 ${contentSlideDistance}px`;
 const contentFadeId = 'page-content-fade';
-const homeBackdropProperty = '--home-entry-backdrop';
-const homeArtLayers = '.home-key-art-motion:not([data-sky-layer]), .home-light-accents';
-const homeForegroundLayers = `.home-shade, .home-loading > span, .home-sidebar-scrim, .home-title,
-  .home-credit, .home-actions, .home-menu-toggle, .home-menu.is-open`;
-const homeLayers = `${homeArtLayers}, ${homeForegroundLayers}`;
+const contentSlideId = 'page-content-slide';
 const progressDelay = 320;
 let clearProgress: (() => void) | undefined;
+let sceneTransition: { reveal: () => void; clear: () => void } | undefined;
 
 function revealOrdinaryPage() {
   if (!document.querySelector('.home-hero')) document.body.removeAttribute('data-page-loading');
@@ -113,48 +112,110 @@ function startProgress(destination: URL, signal: AbortSignal) {
   };
 }
 
-function slideHomeLayers(layers: NodeListOf<Element>, from: number, to: number, timing: KeyframeAnimationOptions) {
-  return Array.from(layers, element => {
-    // Use insets for the beams so they keep blending with the sky.
-    const moveWithInsets = element.classList.contains('home-light-accents');
-    const keyframes = [from, to].map(offset => moveWithInsets
-      ? { top: `${offset}px`, bottom: `${-offset}px` }
-      : { translate: `0 ${offset}px` });
-    return element.animate(keyframes, { ...timing, composite: 'add' });
-  });
+function sceneMotion(content: HTMLElement) {
+  const isHome = content.matches('.home-hero');
+  const layers = isHome ? content.querySelectorAll<HTMLElement>(
+    '.home-title, .home-actions, .home-menu.is-open, .home-loading > span',
+  ) : [content];
+  // Counter the frame's movement without writing to the sky's own entrance transform.
+  const sky = content.querySelectorAll<HTMLElement>('.home-key-art-sky-offset');
+  // The credit and toggle already use `translate` for the homepage entrance.
+  const transformed = content.querySelectorAll<HTMLElement>(
+    '.home-key-art > .home-key-art-frame, .home-credit, .home-menu-toggle',
+  );
+
+  return {
+    paint(offset: number) {
+      const translate = `0 ${offset}px`;
+      const transform = `translate3d(0, ${offset}px, 0)`;
+      const skyTransform = `translate3d(0, ${-offset}px, 0)`;
+      for (const layer of layers) layer.style.translate = translate;
+      for (const layer of transformed) layer.style.transform = transform;
+      for (const layer of sky) layer.style.transform = skyTransform;
+    },
+    clear() {
+      for (const layer of layers) layer.style.removeProperty('translate');
+      for (const layer of transformed) layer.style.removeProperty('transform');
+      for (const layer of sky) layer.style.removeProperty('transform');
+    },
+  };
 }
 
-function revealHomeLayers(hero: Element, timing: KeyframeAnimationOptions) {
-  if (!hero.hasAttribute('data-loading')) {
-    slideHomeLayers(hero.querySelectorAll(homeLayers), contentSlideDistance, 0, timing);
-    return;
-  }
-
-  slideHomeLayers(hero.querySelectorAll(homeForegroundLayers), contentSlideDistance, 0, timing);
-  // The shell can appear while the artwork is still decoding.
-  hero.setAttribute('data-home-art-pending', '');
-  hero.addEventListener(homeGraphicsReady, () => {
-    if (!hero.isConnected || reduceMotion.matches) {
-      hero.removeAttribute('data-home-art-pending');
-      return;
-    }
-    const fades = Array.from(hero.querySelectorAll('.home-key-art > .home-key-art-frame'), frame =>
-      frame.animate([{ opacity: 0 }, { opacity: 1 }], timing));
-    const slides = slideHomeLayers(hero.querySelectorAll(homeArtLayers), contentSlideDistance, 0, timing);
-    const animations = [...fades, ...slides];
-    for (const animation of animations) {
-      animation.pause();
-      animation.currentTime = 0;
-    }
-    // Hold the transparent frame until the newly decoded artwork has had a chance to lay out.
-    requestAnimationFrame(() => {
-      hero.removeAttribute('data-home-art-pending');
-      for (const animation of animations) {
-        if (hero.isConnected && !reduceMotion.matches) animation.play();
-        else animation.cancel();
+// Animate a single layer that survives the swap, so neither page depends on a fade across two DOM trees.
+async function coverScene(cover: HTMLElement, outgoing: HTMLElement, incoming: HTMLElement, signal: AbortSignal) {
+  sceneTransition?.clear();
+  cover.hidden = false;
+  cover.style.backgroundColor = getComputedStyle(document.documentElement).backgroundColor;
+  const exitMotion = sceneMotion(outgoing);
+  const enterMotion = sceneMotion(incoming);
+  outgoing.dataset.pageSceneFloating = 'out';
+  incoming.dataset.pageSceneFloating = 'in';
+  enterMotion.paint(contentSlideDistance);
+  let frame = 0;
+  let finishFade: (() => void) | undefined;
+  const fadeTo = (motion: ReturnType<typeof sceneMotion>, from: number, to: number) => new Promise<void>(resolve => {
+    const paint = (opacity: number) => {
+      cover.style.opacity = String(opacity);
+      motion.paint(opacity * contentSlideDistance);
+    };
+    paint(from);
+    let previous: number | undefined;
+    let elapsed = 0;
+    finishFade = resolve;
+    const step = (now: number) => {
+      // A long layout frame must not use up the entire fade before anything can paint.
+      if (previous !== undefined) elapsed += Math.min(now - previous, maxSceneFrameTime);
+      previous = now;
+      const progress = Math.min(elapsed / sceneFadeDuration, 1);
+      const eased = progress * progress * (3 - 2 * progress);
+      paint(from + (to - from) * eased);
+      if (progress < 1) frame = requestAnimationFrame(step);
+      else {
+        finishFade = undefined;
+        resolve();
       }
-    });
-  }, { once: true });
+    };
+    frame = requestAnimationFrame(step);
+  });
+  const clear = () => {
+    signal.removeEventListener('abort', clear);
+    if (sceneTransition?.clear !== clear) return;
+    cancelAnimationFrame(frame);
+    finishFade?.();
+    finishFade = undefined;
+    cover.hidden = true;
+    cover.style.removeProperty('opacity');
+    cover.style.removeProperty('background-color');
+    exitMotion.clear();
+    enterMotion.clear();
+    outgoing.removeAttribute('data-page-scene-floating');
+    incoming.removeAttribute('data-page-scene-floating');
+    sceneTransition = undefined;
+  };
+  const reveal = () => {
+    if (reduceMotion.matches) clear();
+    else void fadeTo(enterMotion, 1, 0).then(clear);
+  };
+  sceneTransition = { reveal, clear };
+  signal.addEventListener('abort', clear, { once: true });
+  await fadeTo(exitMotion, 0, 1);
+}
+
+function slideArticleContent(content: Element, from: string, to: string, timing: KeyframeAnimationOptions) {
+  const slide = content.animate([{ translate: from }, { translate: to }], timing);
+  slide.id = contentSlideId;
+  return slide;
+}
+
+function fadePageSurface(surface: Element, from: string | number, to: number, timing: KeyframeAnimationOptions) {
+  surface.getAnimations().find(animation => animation.id === contentFadeId)?.cancel();
+  const fade = surface.animate([{ opacity: from }, { opacity: to }], timing);
+  fade.id = contentFadeId;
+  return fade;
+}
+
+function getArticleBackground(content: Element) {
+  return content.closest('.article-layout')?.querySelector<HTMLElement>(':scope > .article-background');
 }
 
 async function fadeContentOut(nextDocument: Document, signal: AbortSignal) {
@@ -163,6 +224,12 @@ async function fadeContentOut(nextDocument: Document, signal: AbortSignal) {
   const outgoing = document.querySelector('main');
   const incoming = nextDocument.querySelector('main');
   if (!outgoing || !incoming) return;
+  const crossesHome = outgoing.matches('.home-hero') !== incoming.matches('.home-hero');
+  const cover = crossesHome && document.querySelector<HTMLElement>('.page-transition-cover');
+  if (cover) {
+    await coverScene(cover, outgoing, incoming, signal);
+    return;
+  }
 
   const drawer = outgoing.matches('.article-content') && incoming.matches('.article-content')
     ? document.querySelector('#article-sidebar[data-popover-panel]') : null;
@@ -171,28 +238,28 @@ async function fadeContentOut(nextDocument: Document, signal: AbortSignal) {
     if (signal.aborted || reduceMotion.matches) return;
   }
 
-  const home = outgoing.matches('.home-hero');
   const { opacity, translate } = getComputedStyle(outgoing);
+  const background = getArticleBackground(outgoing);
+  const backgroundOpacity = background ? getComputedStyle(background).opacity : 1;
   outgoing.removeAttribute('data-page-content-hidden');
-  outgoing.getAnimations().find(animation => animation.id === contentFadeId)?.cancel();
+  outgoing.getAnimations().find(animation => animation.id === contentSlideId)?.cancel();
   const timing: KeyframeAnimationOptions = {
     duration: contentFadeDuration,
     easing: 'ease-in',
     fill: 'both',
   };
-  const fade = outgoing.animate([
-    { opacity, translate },
-    { opacity: 0, translate: home ? translate : contentSlideOffset },
-  ], timing);
-  fade.id = contentFadeId;
-  const slides = home ? slideHomeLayers(outgoing.querySelectorAll(homeLayers), 0, contentSlideDistance, timing) : [];
-  const animations = [fade, ...slides];
+  const animations = [fadePageSurface(outgoing, opacity, 0, timing)];
+  if (background) animations.push(fadePageSurface(background, backgroundOpacity, 0, timing));
+  if (outgoing.matches('.article-content')) animations.push(slideArticleContent(outgoing, translate, contentSlideOffset, timing));
   signal.addEventListener('abort', () => {
     for (const animation of animations) animation.cancel();
   }, { once: true });
   try {
     await Promise.all(animations.map(animation => animation.finished));
-    if (!signal.aborted) incoming.setAttribute('data-page-content-hidden', '');
+    if (!signal.aborted) {
+      incoming.setAttribute('data-page-content-hidden', '');
+      getArticleBackground(incoming)?.setAttribute('data-page-content-hidden', '');
+    }
   } catch {
     // Navigation was superseded before the swap.
   }
@@ -211,57 +278,56 @@ document.addEventListener('astro:before-preparation', event => {
     if (event.defaultPrevented || event.signal.aborted) return;
     event.newDocument.body.removeAttribute('data-page-loading');
     const hero = event.newDocument.body.querySelector<HTMLElement>('.home-hero[data-loading]');
-    if (hero) {
-      hero.setAttribute('data-home-navigation', '');
-      await prepareCachedHomeMedia(hero, event.to, event.signal);
+    const preparation = hero && new AbortController();
+    let prepared = false;
+    if (hero && preparation) {
+      const abort = () => preparation.abort();
+      event.signal.addEventListener('abort', abort, { once: true });
+      void prepareCachedHomeMedia(hero, event.to, preparation.signal).then(() => { prepared = true; }, abort);
     }
-    await fadeContentOut(event.newDocument, event.signal);
+    try {
+      await fadeContentOut(event.newDocument, event.signal);
+    } finally {
+      // Use the completed cache work and let the new page load any remaining media itself.
+      if (!prepared) preparation?.abort();
+    }
   };
 });
 
 document.addEventListener('astro:before-swap', event => {
-  if (event.newDocument.querySelector('.home-hero[data-page-content-hidden]')) {
-    const backdrop = document.querySelector('.article-layout') ?? document.documentElement;
-    event.newDocument.documentElement.style.setProperty(homeBackdropProperty, getComputedStyle(backdrop).backgroundColor);
-  }
-  // The native page snapshot would include the navigation, which stays in place.
   event.viewTransition.ready.catch(() => {});
+  // The site's exit finishes before the new page enters from the shared backdrop.
   event.viewTransition.skipTransition();
 });
 
 document.addEventListener('astro:after-swap', () => {
-  const hero = document.querySelector<HTMLElement>('.home-hero');
-  if (hero) applyPreparedHomeGraphics(hero);
-});
-
-document.addEventListener('astro:page-load', () => {
+  sceneTransition?.reveal();
   const content = document.querySelector('main[data-page-content-hidden]');
   if (!content) return;
-  // Let the new content lay out before starting its fade, especially on long articles.
-  requestAnimationFrame(() => {
-    if (!content.isConnected || !content.hasAttribute('data-page-content-hidden')) return;
-    const home = content.matches('.home-hero');
-    const clearHomeBackdrop = () => {
-      if (content.isConnected) document.documentElement.style.removeProperty(homeBackdropProperty);
+  const background = getArticleBackground(content);
+  // Start when the new page can paint. Its optional scripts and media may still be loading.
+  if (!reduceMotion.matches) {
+    const timing: KeyframeAnimationOptions = {
+      duration: contentFadeDuration,
+      easing: 'ease-out',
+      fill: 'backwards',
     };
-    if (!reduceMotion.matches) {
-      const timing: KeyframeAnimationOptions = {
-        duration: contentFadeDuration,
-        easing: 'ease-out',
-        fill: 'backwards',
-      };
-      const fade = content.animate([
-        { opacity: 0, translate: home ? 'none' : contentSlideOffset },
-        { opacity: 1, translate: 'none' },
-      ], timing);
-      fade.id = contentFadeId;
-      if (home) {
-        revealHomeLayers(content, timing);
-        void fade.finished.then(clearHomeBackdrop, clearHomeBackdrop);
+    fadePageSurface(content, 0, 1, timing);
+    if (background) {
+      const image = background.querySelector('img');
+      // On a cold load the article can enter first. Fade in the image once it can paint.
+      if (image && !image.complete) {
+        image.style.opacity = '0';
+        void image.decode().then(() => {
+          if (!image.isConnected) return;
+          if (!reduceMotion.matches) fadePageSurface(image, 0, 1, timing);
+          image.style.removeProperty('opacity');
+        }, () => {});
       }
-    } else if (home) {
-      clearHomeBackdrop();
+      fadePageSurface(background, 0, 1, timing);
     }
-    content.removeAttribute('data-page-content-hidden');
-  });
+    if (content.matches('.article-content')) slideArticleContent(content, contentSlideOffset, 'none', timing);
+  }
+  content.removeAttribute('data-page-content-hidden');
+  background?.removeAttribute('data-page-content-hidden');
 });

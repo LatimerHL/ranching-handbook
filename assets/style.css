@@ -284,17 +284,37 @@ button, input, select { font: inherit; }
   background: var(--article-reading-surface);
 }
 .article-layout-with-background {
+  position: relative;
+}
+.article-layout-with-background > .article-reading { position: relative; }
+.article-background {
   --article-background-height: max(27rem, 56.25vw);
   --article-background-tint: color-mix(in srgb, var(--article-reading-surface) 86%, transparent);
-  background-image:
-    linear-gradient(var(--article-background-tint) 55%, var(--article-reading-surface)),
-    var(--article-background);
-  background-size: 100% var(--article-background-height), auto var(--article-background-height);
-  background-position: center top, 65% top;
-  background-repeat: no-repeat;
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: min(100%, var(--article-background-height));
+  overflow: hidden;
+  pointer-events: none;
 }
-:root[data-theme="dark"] .article-layout-with-background {
+:root[data-theme="dark"] .article-background {
   --article-background-tint: color-mix(in srgb, var(--article-reading-surface) 78%, transparent);
+}
+.article-background > img,
+.article-background::after {
+  position: absolute;
+  inset-block-start: 0;
+  block-size: var(--article-background-height);
+}
+.article-background > img {
+  inset-inline-start: 65%;
+  inline-size: auto;
+  max-inline-size: none;
+  translate: -65% 0;
+}
+.article-background::after {
+  content: "";
+  inset-inline: 0;
+  background: linear-gradient(var(--article-background-tint) 55%, var(--article-reading-surface));
 }
 .article-reading {
   min-inline-size: 0;

@@ -186,12 +186,12 @@ async function decodeGraphics(hero: HTMLElement, signal: AbortSignal) {
   }
 }
 
-function finishKeyArtLoad(hero: HTMLElement, loaded: boolean, voices: VoiceLibrary | undefined, alreadyVisible = false) {
+function finishKeyArtLoad(hero: HTMLElement, loaded: boolean, voices: VoiceLibrary | undefined) {
   const scenes = [...hero.querySelectorAll<HTMLElement>('.home-key-art')];
   if (!loaded) {
     // Leave the page usable if a graphic fails, without playing an incomplete entrance.
     hero.dataset.loadError = '';
-  } else if (alreadyVisible || reducedMotion.matches || hero.hasAttribute('data-home-navigation')) {
+  } else if (reducedMotion.matches) {
     for (const scene of scenes) scene.dataset.entrance = 'settled';
   } else {
     playKeyArtEntrance(scenes);
@@ -216,7 +216,7 @@ async function startKeyArt() {
   // Both orientations must be ready so a resize during the entrance can switch scenes.
   const voices = startVoicePreload(hero, signal, prepared?.voices);
   if (prepared?.graphicsReady) {
-    finishKeyArtLoad(hero, true, voices, true);
+    finishKeyArtLoad(hero, true, voices);
     return;
   }
   // Browser memory-cache hits can also decode quickly on the live page. Give them a

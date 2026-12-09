@@ -190,10 +190,9 @@ for (const { orientation, scene } of scenes) {
 {scenes.map(({ orientation, scene, beam, background }) => (
   <div class="home-key-art" data-orientation={orientation} data-voice-src={voiceBase} aria-hidden="true">
     <div class="home-key-art-frame" style={frameStyle(scene, beam)}>
-      {separateSky(scene.layers).map(layer => (
-        <>
-          <div class="home-key-art-motion" data-motion={layer.motion ?? layer.id}
-            data-sky-layer={layer.id === 'sky' ? '' : undefined}>
+      {separateSky(scene.layers).map(layer => {
+        const art = (
+          <div class="home-key-art-motion" data-motion={layer.motion ?? layer.id}>
             <div
               class="home-key-art-layer"
               data-layer={layer.id}
@@ -459,11 +458,16 @@ for (const { orientation, scene } of scenes) {
               })}
             </div>
           </div>
-          {layer.id === 'background' && (
-            <HomeLightAccents orientation={orientation} canvas={scene.canvas} origin={beam} background={background} />
-          )}
-        </>
-      ))}
+        );
+        return (
+          <>
+            {layer.id === 'sky' ? <div class="home-key-art-sky-offset">{art}</div> : art}
+            {layer.id === 'background' && (
+              <HomeLightAccents orientation={orientation} canvas={scene.canvas} origin={beam} background={background} />
+            )}
+          </>
+        );
+      })}
     </div>
   </div>
 ))}
@@ -590,8 +594,7 @@ for (const { orientation, scene } of scenes) {
        the dark theme does not show a pale sky through the entry fade. */
     background: var(--key-art-backdrop, linear-gradient(180deg, #9fc9e6 0%, #b6dcee 32%, #a3cee2 60%, #7fa9c6 100%));
   }
-  :global(.home-hero[data-home-art-pending]) .home-key-art > .home-key-art-frame { opacity: 0; }
-  .home-key-art-motion, .home-key-art-layer { position: absolute; inset: 0; }
+  .home-key-art-sky-offset, .home-key-art-motion, .home-key-art-layer { position: absolute; inset: 0; }
   .home-key-art-motion[data-motion="white-light"] { z-index: 1; }
   .home-key-art-motion:has(> :is(
     [data-layer="foreground-slimes"], [data-layer="foreground-bat"],

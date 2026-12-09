@@ -11,7 +11,7 @@
   --cover-subtitle: #fff4cd;
   --cover-loading-ink: #2d254c;
   --sidebar-scrim: #ffffff52;
-  background: var(--home-entry-backdrop, var(--cover-base));
+  background: var(--cover-base);
   color: #fff;
   color-scheme: light;
   overflow: hidden;

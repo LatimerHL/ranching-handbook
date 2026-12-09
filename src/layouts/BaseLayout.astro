@@ -44,6 +44,8 @@ const isHome = pageClass === 'home';
       })();
     </script>
     <slot />
+    <div class="page-transition-cover" aria-hidden="true" hidden
+      transition:persist="page-transition-cover" transition:animate="none"></div>
     <LoadingIndicator navigation />
     <script>
       import '../scripts/site-navigation';

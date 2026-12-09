@@ -43,8 +43,12 @@ const background = article.path === 'game-1/slimes.md' ? home + 'assets/game-1/l
     </nav>
   </header>
   <div class="article-scrollport">
-    <div class:list={['article-layout', { 'article-layout-with-background': background }]}
-      style={background && `--article-background: url("${background}")`}>
+    <div class:list={['article-layout', { 'article-layout-with-background': background }]}>
+      {background && (
+        <div class="article-background" aria-hidden="true">
+          <img src={background} alt="" decoding="async" />
+        </div>
+      )}
       <div class="article-sidebar-scrim" data-popover-scrim="article-sidebar" aria-hidden="true"></div>
       <SidebarMenu id="article-sidebar" class="article-sidebar" currentHref={articleHref} />
       <div class="article-reading">

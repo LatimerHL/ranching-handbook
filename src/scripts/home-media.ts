@@ -9,7 +9,6 @@ type PreparedMedia = {
 };
 
 const preparedMedia = new WeakMap<HTMLElement, PreparedMedia>();
-export const homeGraphicsReady = 'home:graphics-ready';
 
 async function readCachedMedia(url: string, signal: AbortSignal): Promise<Blob | undefined> {
   try {
@@ -105,33 +104,24 @@ export async function prepareCachedHomeMedia(hero: HTMLElement, base: URL, navig
     controller.abort();
     return;
   }
-  // Keep the decoded nodes in the active document until Astro swaps in the new hero.
-  for (const { placeholder } of readyImages) placeholder.removeAttribute('src');
+  // Keep the original sources available if preparation is cancelled before the swap.
   preparedMedia.set(hero, { graphicsReady: readyImages.length === images.length, images: readyImages, voices, controller, detach });
 }
 
 export function takePreparedHomeMedia(hero: HTMLElement) {
   const prepared = preparedMedia.get(hero);
   if (!prepared) return;
-  applyPreparedHomeGraphics(hero);
   preparedMedia.delete(hero);
   prepared.detach();
   if (prepared.controller.signal.aborted) return;
+  // Install the cached graphics under the loading cover so the entrance can set their first frame.
+  for (const { placeholder, ready } of prepared.images) placeholder.replaceWith(ready);
+  prepared.images.length = 0;
   return prepared;
 }
 
 export function revealHomeGraphics(hero: HTMLElement) {
-  const wasLoading = hero.hasAttribute('data-loading');
   for (const rig of hero.querySelectorAll('[data-rig-pending]')) rig.removeAttribute('data-rig-pending');
   hero.removeAttribute('data-loading');
   hero.removeAttribute('data-show-loading');
-  if (wasLoading) hero.dispatchEvent(new Event(homeGraphicsReady));
-}
-
-export function applyPreparedHomeGraphics(hero: HTMLElement) {
-  const prepared = preparedMedia.get(hero);
-  if (!prepared || prepared.controller.signal.aborted) return;
-  for (const { placeholder, ready } of prepared.images) placeholder.replaceWith(ready);
-  prepared.images.length = 0;
-  if (prepared.graphicsReady) revealHomeGraphics(hero);
 }
