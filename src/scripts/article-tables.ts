@@ -11,6 +11,10 @@ function bindArticleTables() {
     for (const measure of new Set(entries.map(entry => measurements.get(entry.target)))) measure?.();
   });
   const finePointer = matchMedia('(any-pointer: fine)');
+  const nativeClipping = CSS.supports('animation-timeline', '--article-table-scroll') &&
+    CSS.supports('timeline-scope', '--article-table-scroll') &&
+    CSS.supports('view-timeline-inset', '1px 0px') &&
+    CSS.supports('animation-range', 'exit-crossing 0% exit-crossing calc(100% - 1px)');
   const scrollbarUpdates: (() => void)[] = [];
   const controlPositions: (() => void)[] = [];
   const usesPointer = () => {
@@ -28,21 +32,22 @@ function bindArticleTables() {
   inputObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-input'] });
   finePointer.addEventListener('change', updateInput, { signal: events.signal });
 
-  let positionFrame = 0;
   document.addEventListener('scroll', event => {
     if (event.target !== document && !(event.target instanceof HTMLElement && event.target.matches('.article-scrollport'))) return;
-    if (positionFrame) return;
-    positionFrame = requestAnimationFrame(() => {
-      positionFrame = 0;
-      for (const position of controlPositions) position();
-    });
+    for (const position of controlPositions) position();
   }, { signal: events.signal, passive: true, capture: true });
 
   for (const table of tables) {
     const frame = document.createElement('div');
     frame.className = 'article-table-frame';
+    const clip = document.createElement('div');
+    clip.className = 'article-table-clip';
+    const body = document.createElement('div');
+    body.className = 'article-table-body';
     table.before(frame);
-    frame.append(table);
+    frame.append(clip);
+    clip.append(body);
+    body.append(table);
 
     const head = table.tHead;
     const lastRow = table.querySelector<HTMLTableRowElement>('tbody:last-of-type > tr:last-child');
@@ -96,10 +101,19 @@ function bindArticleTables() {
       }
     };
 
+    let previousCoveredHeight = 0;
     const positionControls = () => {
-      const bounds = table.getBoundingClientRect();
-      stickyHeader?.toggleAttribute('data-pinned', stickyHeader.getBoundingClientRect().top > bounds.top + .5);
-      scrollbar.toggleAttribute('data-floating', !scrollbar.hidden && scrollbar.getBoundingClientRect().top < bounds.bottom - .5);
+      if (!nativeClipping && stickyHeader) {
+        const top = table.getBoundingClientRect().top;
+        const header = stickyHeader.getBoundingClientRect();
+        const coveredHeight = header.top > top + .5 ? header.bottom - top : 0;
+        if (coveredHeight !== previousCoveredHeight) {
+          if (coveredHeight > 0) body.style.setProperty('--table-covered-height', `${coveredHeight}px`);
+          else body.style.removeProperty('--table-covered-height');
+          previousCoveredHeight = coveredHeight;
+        }
+      }
+      scrollbar.toggleAttribute('data-floating', !scrollbar.hidden && scrollbar.getBoundingClientRect().top < table.getBoundingClientRect().bottom - .5);
     };
     controlPositions.push(positionControls);
 
@@ -123,8 +137,10 @@ function bindArticleTables() {
       if (head && stickyHeader && headerTable) {
         const bounds = head.getBoundingClientRect();
         const end = lastRow?.getBoundingClientRect().top ?? bounds.bottom;
+        const span = Math.max(bounds.height, end - bounds.top);
         frame.style.setProperty('--table-header-height', `${bounds.height}px`);
-        frame.style.setProperty('--table-header-span', `${Math.max(bounds.height, end - bounds.top)}px`);
+        frame.style.setProperty('--table-header-span', `${span}px`);
+        if (nativeClipping) frame.toggleAttribute('data-scroll-clip', span > bounds.height);
         headerTable.style.inlineSize = `${bounds.width}px`;
         cells.forEach((cell, index) => {
           columns[index].style.inlineSize = `${cell.getBoundingClientRect().width}px`;
@@ -164,7 +180,6 @@ function bindArticleTables() {
     events.abort();
     observe.disconnect();
     inputObserver.disconnect();
-    cancelAnimationFrame(positionFrame);
     unbind = undefined;
   };
 }

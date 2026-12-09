@@ -18,6 +18,7 @@ const articlePaths = new Set(Object.keys(content).sort().map(path => path.slice(
 }));
 const markdown = new MarkdownIt({ html: false });
 const renderImage = markdown.renderer.rules.image;
+const mediaSpinner = '<span class="loading-spinner article-media-spinner" aria-hidden="true"></span>';
 markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
   const token = tokens[index];
   const src = token.attrGet('src');
@@ -28,15 +29,15 @@ markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
     const icon = renderer.renderToken(tokens, index, options);
     const position = token.meta?.stackPosition;
     const style = position ? ` style="grid-row-start:${position.row};grid-column-start:${position.column}"` : '';
-    return `<button class="article-table-icon" type="button" aria-label="${label}"${style}>${icon}</button>`;
+    return `<button class="article-table-icon" data-article-media type="button" aria-label="${label}"${style}>${icon}${mediaSpinner}</button>`;
   }
   if (!kind) {
     const image = renderImage(tokens, index, options, env, renderer);
-    if (!token.meta?.preview) return image;
+    if (!token.meta?.preview) return `<span class="article-media" data-article-media>${image}${mediaSpinner}</span>`;
 
     env.hasImagePreview = true;
     const label = markdown.utils.escapeHtml(token.attrGet('alt') || '图标');
-    return `<button class="article-image-zoom" type="button" aria-haspopup="dialog" aria-label="放大${label}">${image}</button>`;
+    return `<button class="article-image-zoom" data-article-media type="button" aria-haspopup="dialog" aria-label="放大${label}">${image}${mediaSpinner}</button>`;
   }
 
   const label = markdown.utils.escapeHtml(token.content);

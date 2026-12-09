@@ -84,24 +84,10 @@ const { navigation = false, home = false } = Astro.props;
     transform: scaleX(.08);
     transform-origin: left;
   }
-  .loading-spinner {
-    box-sizing: border-box;
-    inline-size: 2rem;
-    aspect-ratio: 1;
-    border: .18rem solid color-mix(in srgb, currentColor 22%, transparent);
-    border-block-start-color: currentColor;
-    border-radius: 50%;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .loading-spinner { animation: page-loading-spin .8s linear infinite; }
-  }
   @media (prefers-reduced-motion: reduce) {
     .page-loading { transition: none; }
   }
   @media (scripting: none) {
     .home-loading { display: none; }
-  }
-  @keyframes page-loading-spin {
-    to { rotate: 1turn; }
   }
 </style>

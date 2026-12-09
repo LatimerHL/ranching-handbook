@@ -19,6 +19,23 @@
   to { opacity: 1; translate: 0 0; }
 }
 
+@keyframes loading-spin {
+  to { rotate: 1turn; }
+}
+
+.loading-spinner {
+  box-sizing: border-box;
+  inline-size: var(--loading-spinner-size, 2rem);
+  aspect-ratio: 1;
+  border: var(--loading-spinner-border, .18rem) solid color-mix(in srgb, currentColor 22%, transparent);
+  border-block-start-color: currentColor;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-spinner { animation: loading-spin .8s linear infinite; }
+}
+
 main[data-page-content-hidden] { opacity: 0; }
 
 .motion-rise {
