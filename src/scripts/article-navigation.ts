@@ -1,5 +1,6 @@
 import { closePopover, isPopoverOpen, openPopover } from './input-shim';
 import { bindSidebarSwipe } from './sidebar-swipe';
+import { articleHeadingId } from '../site.mjs';
 
 // Keep in sync with the compact article layout in assets/style.css.
 const compact = matchMedia('(orientation: portrait)');
@@ -8,6 +9,7 @@ type OutlineItem = { link: HTMLAnchorElement; heading: HTMLElement };
 let sidebarCollapsed = false;
 let outlineItems: OutlineItem[] = [];
 let currentOutlineLink: HTMLAnchorElement | undefined;
+let handledFragment = '';
 
 function updateDesktopSidebar(sidebar: HTMLElement) {
   sidebar.closest('.article-layout')?.toggleAttribute('data-sidebar-collapsed', sidebarCollapsed);
@@ -34,9 +36,19 @@ function syncLayout() {
   if (!compact.matches) updateDesktopSidebar(sidebar);
 }
 
-function articleScrollport() {
+function articleScroller() {
   const port = document.querySelector<HTMLElement>('.article-scrollport');
-  return port && getComputedStyle(port).position === 'relative' ? port : null;
+  if (!port) return null;
+  return getComputedStyle(port).position === 'relative' ? port : document.scrollingElement;
+}
+
+function articleHeading(hash: string) {
+  if (!hash) return null;
+  try {
+    return document.getElementById(articleHeadingId(decodeURIComponent(hash.slice(1))));
+  } catch {
+    return null;
+  }
 }
 
 function headingOffset(heading: HTMLElement, scroller: Element) {
@@ -49,22 +61,28 @@ function headingOffset(heading: HTMLElement, scroller: Element) {
 }
 
 function scrollToArticleTop() {
-  (articleScrollport() ?? document.scrollingElement)?.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  articleScroller()?.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 }
 
 let saveScrollTimer = 0;
 function rememberArticleScroll() {
   clearTimeout(saveScrollTimer);
-  const port = articleScrollport();
+  const port = articleScroller();
   const state = history.state;
   if (!port || !state) return;
   const offset = Math.max(0, Math.min(port.scrollTop, port.scrollHeight - port.clientHeight));
   if (state.articleScrollTop !== offset) history.replaceState({ ...state, articleScrollTop: offset }, '');
 }
 
-function restoreArticleScroll() {
+function restoreArticleLocation() {
+  handledFragment = location.hash;
   const offset = history.state?.articleScrollTop;
-  if (typeof offset === 'number') articleScrollport()?.scrollTo({ top: offset, behavior: 'instant' });
+  if (typeof offset === 'number') {
+    articleScroller()?.scrollTo({ top: offset, behavior: 'instant' });
+    return;
+  }
+  // A resolved native fragment can make WebKit re-align the scrollport as images load.
+  articleHeading(handledFragment)?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
 document.addEventListener('click', event => {
@@ -74,22 +92,29 @@ document.addEventListener('click', event => {
   if (event.target.closest('#article-sidebar a[aria-current="page"]')) {
     event.preventDefault();
     if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    handledFragment = '';
     scrollToArticleTop();
     if (compact.matches) document.getElementById('article-sidebar-toggle')?.focus({ preventScroll: true });
     return;
   }
 
-  const link = event.target.closest<HTMLAnchorElement>('#article-outline a');
-  if (!link) return;
-  const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+  const link = event.target.closest<HTMLAnchorElement>(':is(#article-outline, .prose) a');
+  if (!link || link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search ||
+      (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+  const heading = articleHeading(link.hash);
   if (!heading) return;
 
-  // Prepare the target before the router follows the fragment.
   rememberArticleScroll();
-  heading.tabIndex = -1;
+  handledFragment = link.hash;
   const outline = link.closest<HTMLElement>('#article-outline');
-  if (compact.matches && outline) requestAnimationFrame(() => closePopover(outline));
-  queueArticleScroll();
+  requestAnimationFrame(() => {
+    if (!heading.isConnected || location.hash !== link.hash) return;
+    if (compact.matches && outline) closePopover(outline);
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    queueArticleScroll();
+  });
 }, { capture: true });
 
 document.addEventListener('click', event => {
@@ -170,7 +195,7 @@ function queueArticleScroll() {
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0;
     const button = document.getElementById('article-back-to-top');
-    const scroller = articleScrollport() ?? document.scrollingElement;
+    const scroller = articleScroller();
     if (!button || !scroller) return;
 
     const distance = scroller.scrollHeight - scroller.clientHeight;
@@ -193,7 +218,7 @@ function observeArticleScroll() {
   currentOutlineLink?.removeAttribute('aria-current');
   currentOutlineLink = undefined;
   outlineItems = Array.from(document.querySelectorAll<HTMLAnchorElement>('#article-outline a')).flatMap(link => {
-    const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    const heading = articleHeading(link.hash);
     return heading ? [{ link, heading }] : [];
   });
   if (!document.getElementById('article-back-to-top')) return;
@@ -221,12 +246,15 @@ const cancelSidebarSwipe = bindSidebarSwipe('article-sidebar', {
 
 syncLayout();
 observeArticleScroll();
+// Restore on entry. The initial astro:page-load can arrive after the reader has started scrolling.
+queueMicrotask(restoreArticleLocation);
 compact.addEventListener('change', () => {
   cancelSidebarSwipe();
   syncLayout();
 });
 document.addEventListener('astro:after-swap', syncLayout);
 document.addEventListener('astro:after-swap', observeArticleScroll);
+document.addEventListener('astro:after-swap', () => queueMicrotask(restoreArticleLocation));
 document.addEventListener('astro:before-preparation', event => {
   clearTimeout(saveScrollTimer);
   if (event.navigationType !== 'traverse') rememberArticleScroll();
@@ -234,18 +262,25 @@ document.addEventListener('astro:before-preparation', event => {
   const sidebar = document.getElementById('article-sidebar');
   if (compact.matches && sidebar && isPopoverOpen(sidebar)) closePopover(sidebar);
 });
-document.addEventListener('astro:page-load', restoreArticleScroll);
 document.addEventListener('scroll', event => {
-  if (event.target instanceof HTMLElement && event.target.matches('.article-scrollport')) {
-    clearTimeout(saveScrollTimer);
-    saveScrollTimer = window.setTimeout(rememberArticleScroll, 180);
-  } else if (event.target !== document) return;
+  if (event.target !== document && !(event.target instanceof HTMLElement && event.target.matches('.article-scrollport'))) return;
+  clearTimeout(saveScrollTimer);
+  saveScrollTimer = window.setTimeout(rememberArticleScroll, 180);
   queueArticleScroll();
 }, { capture: true, passive: true });
 window.addEventListener('popstate', () => {
   clearTimeout(saveScrollTimer);
   const current = document.querySelector<HTMLAnchorElement>('#article-sidebar a[aria-current="page"]');
-  if (current?.pathname === location.pathname) requestAnimationFrame(restoreArticleScroll);
+  if (current?.pathname === location.pathname) {
+    handledFragment = location.hash;
+    requestAnimationFrame(restoreArticleLocation);
+  }
 });
 window.addEventListener('resize', queueArticleScroll);
-window.addEventListener('hashchange', queueArticleScroll);
+window.addEventListener('hashchange', () => {
+  if (location.hash !== handledFragment) {
+    handledFragment = location.hash;
+    articleHeading(handledFragment)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+  queueArticleScroll();
+});

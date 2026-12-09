@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 import GithubSlugger from 'github-slugger';
 import MarkdownIt from 'markdown-it';
 import { iconStackLayout } from './article-icon-layout.mjs';
-import { localArticle, sitePath } from './site.mjs';
+import { articleHeadingId, localArticle, sitePath } from './site.mjs';
 
 const content = import.meta.glob('../content/**/*.md', { query: '?raw', import: 'default' });
 const contentRoot = '../content/';
@@ -17,6 +17,13 @@ const articlePaths = new Set(Object.keys(content).sort().map(path => path.slice(
   return Object.hasOwn(editions, edition);
 }));
 const markdown = new MarkdownIt({ html: false });
+markdown.renderer.rules.heading_open = (tokens, index, options, _env, renderer) => {
+  const token = tokens[index];
+  const fragment = markdown.utils.escapeHtml(token.meta.fragment);
+  const heading = renderer.renderToken(tokens, index, options);
+  // With scripting disabled, the real fragment target lets the browser follow the same link.
+  return `${heading}<noscript><span id="${fragment}"></span></noscript>`;
+};
 const renderImage = markdown.renderer.rules.image;
 const mediaSpinner = '<span class="loading-spinner article-media-spinner" aria-hidden="true"></span>';
 markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
@@ -126,7 +133,8 @@ function renderArticle({ path, title, body }) {
     if (token.type === 'heading_open') {
       const title = tokens[i + 1].children.map(child => child.content).join('');
       const id = slugger.slug(title);
-      token.attrSet('id', id);
+      token.attrSet('id', articleHeadingId(id));
+      token.meta = { ...token.meta, fragment: id };
       if (token.tag === 'h2') outline.push({ title, id });
     }
 
