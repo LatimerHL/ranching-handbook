@@ -16,7 +16,6 @@ function packIcons(stack: HTMLElement, width: number) {
 
   stack.style.setProperty('--stack-icon-size', `${size}px`);
   stack.style.setProperty('--stack-tracks', String(2 * columns));
-  stack.toggleAttribute('data-icons-shrunk', size < baseSize);
 
   positions.forEach(({ row, column }, index) => {
     const icon = stack.children[index] as HTMLElement;
@@ -28,9 +27,11 @@ function packIcons(stack: HTMLElement, width: number) {
 const observer = new ResizeObserver(entries => {
   // Reflow from a new row count belongs in the next frame, outside resize delivery.
   requestAnimationFrame(() => {
-    for (const { target, contentRect: { width } } of entries) {
-      if (target instanceof HTMLElement) packIcons(target, width);
-    }
+    const stacks = entries.map(({ target }) => target).filter(
+      (target): target is HTMLElement => target instanceof HTMLElement && target.isConnected,
+    );
+    const widths = stacks.map(stack => stack.getBoundingClientRect().width);
+    stacks.forEach((stack, index) => packIcons(stack, widths[index]));
   });
 });
 

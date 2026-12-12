@@ -128,7 +128,7 @@ function groupTableIcons(token, firstBodyRow) {
   const { columns, positions } = iconStackLayout(icons.length);
   const open = new token.constructor('span_open', 'span', 1);
   open.attrSet('class', zones ? 'article-icon-stack article-zone-icons' : 'article-icon-stack');
-  open.attrSet('style', `--stack-tracks:${2 * columns}`);
+  open.attrSet('style', `--stack-preferred-columns:${columns};--stack-tracks:${2 * columns}`);
   icons.forEach((icon, index) => {
     icon.meta = { ...icon.meta, stackPosition: positions[index] };
   });

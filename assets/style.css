@@ -351,7 +351,7 @@ button, input, select { font: inherit; }
 }
 .outline li { font-size: .9rem; line-height: 1.55; }
 .outline a { display: block; padding: .35rem .5rem; border-radius: .4rem; color: var(--muted); text-decoration: none; }
-.outline a[data-hover]:not([aria-current="location"]) { color: var(--link); background: var(--control-hover); }
+.outline a[data-hover] { color: var(--link); background: var(--control-hover); }
 .outline a[aria-current="location"] { color: var(--control-accent); }
 .outline a:focus-visible { outline-offset: -2px; }
 .outline a > span { display: block; }
@@ -447,10 +447,12 @@ button, input, select { font: inherit; }
 .article-table-note[data-tooltip-open] { color: var(--control-accent); }
 .article-icon-stack {
   --table-icon-gap: .125rem;
+  --stack-preferred-width: calc((1em + var(--table-icon-gap)) * var(--stack-preferred-columns));
   display: grid;
   inline-size: 100%;
   contain: inline-size;
-  grid-template-columns: repeat(var(--stack-tracks), minmax(0, calc((var(--stack-icon-size, 1em) + var(--table-icon-gap)) / 2)));
+  /* A narrower layout must keep the same preferred width for table sizing. */
+  grid-template-columns: repeat(var(--stack-tracks), minmax(0, calc(var(--stack-preferred-width) / var(--stack-tracks))));
   justify-content: center;
   row-gap: var(--table-icon-gap);
   font-size: var(--article-table-icon-size);
@@ -464,14 +466,12 @@ button, input, select { font: inherit; }
   inline-size: var(--stack-icon-size, min(1em, calc(100% - var(--table-icon-gap))));
   block-size: auto;
   aspect-ratio: 1;
+  padding: 0;
 }
 .article-icon-stack:has(> .article-table-icon:only-child),
 .article-zone-icons:has(> .article-table-icon:nth-child(2):last-child) {
   font-size: var(--article-table-single-icon-size);
 }
-.article-icon-stack > .article-table-icon:only-child,
-.article-zone-icons:has(> .article-table-icon:nth-child(2):last-child) > .article-table-icon,
-.article-icon-stack[data-icons-shrunk] > .article-table-icon { padding: 0; }
 .prose td > .article-table-icon:only-child {
   inline-size: var(--article-table-single-icon-size);
   max-inline-size: 100%;

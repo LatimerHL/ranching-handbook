@@ -7,8 +7,19 @@ function bindArticleTables() {
 
   const events = new AbortController();
   const measurements = new Map<Element, () => void>();
+  const pendingMeasurements = new Set<() => void>();
+  let measurementFrame = 0;
   const observe = new ResizeObserver(entries => {
-    for (const measure of new Set(entries.map(entry => measurements.get(entry.target)))) measure?.();
+    for (const { target } of entries) {
+      const measure = measurements.get(target);
+      if (measure) pendingMeasurements.add(measure);
+    }
+    if (measurementFrame) return;
+    measurementFrame = requestAnimationFrame(() => {
+      measurementFrame = 0;
+      for (const measure of pendingMeasurements) measure();
+      pendingMeasurements.clear();
+    });
   });
   const finePointer = matchMedia('(any-pointer: fine)');
   const scrollbarUpdates: (() => void)[] = [];
@@ -173,6 +184,7 @@ function bindArticleTables() {
   unbind = () => {
     events.abort();
     observe.disconnect();
+    cancelAnimationFrame(measurementFrame);
     inputObserver.disconnect();
     unbind = undefined;
   };
