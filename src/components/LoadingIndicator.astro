@@ -38,8 +38,12 @@ const { navigation = false, home = false } = Astro.props;
     pointer-events: none;
     transition: opacity var(--motion-short) ease-out, visibility 0s linear var(--motion-short);
   }
-  :global(body[data-page-loading] > :not(#page-loading)) { visibility: hidden; opacity: 0; }
+  :global(body[data-page-loading] > :not(#page-loading, #navigation-progress, .page-transition-cover)) {
+    visibility: hidden;
+    opacity: 0;
+  }
   :global(body[data-page-loading]) .page-loading[data-visible] {
+    z-index: 7;
     opacity: 1;
     visibility: visible;
     transition: none;

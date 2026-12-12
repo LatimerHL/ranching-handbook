@@ -12,16 +12,6 @@ const progressDelay = 320;
 let clearProgress: (() => void) | undefined;
 let sceneTransition: { reveal: () => void; clear: () => void } | undefined;
 
-function revealOrdinaryPage() {
-  if (!document.querySelector('.home-hero')) document.body.removeAttribute('data-page-loading');
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', revealOrdinaryPage, { once: true });
-} else {
-  revealOrdinaryPage();
-}
-
 function startProgress(destination: URL, signal: AbortSignal) {
   clearProgress?.();
   const bar = document.querySelector<HTMLElement>('#navigation-progress');
@@ -276,7 +266,6 @@ document.addEventListener('astro:before-preparation', event => {
       void completeProgress?.();
     }
     if (event.defaultPrevented || event.signal.aborted) return;
-    event.newDocument.body.removeAttribute('data-page-loading');
     const hero = event.newDocument.body.querySelector<HTMLElement>('.home-hero[data-loading]');
     const preparation = hero && new AbortController();
     let prepared = false;
@@ -301,12 +290,14 @@ document.addEventListener('astro:before-swap', event => {
 });
 
 document.addEventListener('astro:after-swap', () => {
-  sceneTransition?.reveal();
-  const content = document.querySelector('main[data-page-content-hidden]');
-  if (!content) return;
-  const background = getArticleBackground(content);
-  // Start when the new page can paint. Its optional scripts and media may still be loading.
-  if (!reduceMotion.matches) {
+  if (!document.body.hasAttribute('data-page-loading')) sceneTransition?.reveal();
+});
+
+export function revealArticlePage(page: HTMLElement) {
+  if (page !== document.body || !page.hasAttribute('data-page-loading')) return;
+  const content = page.querySelector('main[data-page-content-hidden]');
+  const background = content && getArticleBackground(content);
+  if (content && !reduceMotion.matches) {
     const timing: KeyframeAnimationOptions = {
       duration: contentFadeDuration,
       easing: 'ease-out',
@@ -328,6 +319,25 @@ document.addEventListener('astro:after-swap', () => {
     }
     if (content.matches('.article-content')) slideArticleContent(content, contentSlideOffset, 'none', timing);
   }
-  content.removeAttribute('data-page-content-hidden');
+  content?.removeAttribute('data-page-content-hidden');
   background?.removeAttribute('data-page-content-hidden');
+  page.removeAttribute('data-page-loading');
+  sceneTransition?.reveal();
+}
+
+// Keep the static article readable if the module that sets up its layout fails to load.
+const initialPage = document.body;
+if (initialPage?.hasAttribute('data-page-loading')) {
+  document.addEventListener('DOMContentLoaded', () => revealArticlePage(initialPage), { once: true });
+}
+
+let pageWithScriptError: HTMLElement | undefined;
+window.addEventListener('error', ({ target }) => {
+  if (target instanceof HTMLScriptElement && target.type === 'module' && document.body.hasAttribute('data-page-loading')) {
+    pageWithScriptError = document.body;
+  }
+}, true);
+document.addEventListener('astro:page-load', () => {
+  if (pageWithScriptError) revealArticlePage(pageWithScriptError);
+  pageWithScriptError = undefined;
 });

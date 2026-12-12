@@ -178,7 +178,7 @@ function fallbackDismiss() {
 }
 
 
-const hoverTargets = 'a, button, .home-theme label';
+const hoverTargets = 'a, button, .home-theme label, .article-table-note, .article-icon-tooltip[data-annotation][data-visible]';
 
 function bindHover() {
   let hoverFrame: number | undefined;

@@ -72,7 +72,9 @@ export function bindSidebarSwipe(id: string, {
     const open = isOpen(drawer);
     const limit = open ? drawer.getBoundingClientRect().right + 8 : edgeWidth;
     if (event.clientX > limit) return;
-    const scroller = target?.closest('table, pre, .article-table-header-scroll');
+    const scroller = target?.closest(
+      'table, pre, .article-table-header-scroll, ul:has(> li > ul img[src*="/collectibles/chimes/"])',
+    );
     if (scroller && scroller.scrollWidth > scroller.clientWidth) return;
 
     const drawerWidth = width(drawer);

@@ -14,4 +14,5 @@ function settleArticleMedia(event: Event) {
 // Capture image events because they do not bubble through the article.
 document.addEventListener('load', settleArticleMedia, true);
 document.addEventListener('error', settleArticleMedia, true);
-document.addEventListener('astro:page-load', syncArticleMedia);
+syncArticleMedia();
+document.addEventListener('astro:after-swap', syncArticleMedia);

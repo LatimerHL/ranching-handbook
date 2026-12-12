@@ -2,7 +2,7 @@
 
 ## 小型史莱姆
 
-| 图标 | 名称 | 食物 | 最爱食物 | 危险性 | 最爱玩具 | 生成地区 |
+| 图标 | 名称 | [食物](#table-note "默认包括辣豆腐（除水银、故障、黄金、招财、星闪闪史莱姆与焦油怪），表中不额外注明。下方“大型史莱姆”、“活动限定史莱姆“章节的表同。") | 最爱食物 | 危险性 | 最爱玩具 | 生成地区 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | ![粉红史莱姆图标](../../assets/game-1/slimes/pink.webp) | 粉红史莱姆 *Pink Slime* | 果蔬、肉类 | 无 | 无害 | ![沙滩球](../../assets/game-1/icons/toys/beach-ball.webp) | ![干涸岩礁](../../assets/game-1/icons/zones/dry-reef.webp) ![靛蓝采石场](../../assets/game-1/icons/zones/indigo-quarry.webp) ![被苔岛](../../assets/game-1/icons/zones/moss-blanket.webp) ![古代遗迹](../../assets/game-1/icons/zones/ancient-ruins.webp) ![玻璃荒漠](../../assets/game-1/icons/zones/glass-desert.webp) ![荒蛮群岛](../../assets/game-1/icons/zones/wilds.webp) |
 | ![岩石史莱姆图标](../../assets/game-1/slimes/rock.webp) | 岩石史莱姆 *Rock Slime* | 蔬菜 | ![甜心菜](../../assets/game-1/icons/food/heart-beet.webp) | 有害，接触尖刺会受伤 | ![巨石](../../assets/game-1/icons/toys/big-rock.webp) | ![干涸岩礁](../../assets/game-1/icons/zones/dry-reef.webp) ![靛蓝采石场](../../assets/game-1/icons/zones/indigo-quarry.webp) ![古代遗迹](../../assets/game-1/icons/zones/ancient-ruins.webp) ![玻璃荒漠](../../assets/game-1/icons/zones/glass-desert.webp) ![荒蛮群岛](../../assets/game-1/icons/zones/wilds.webp) |
@@ -24,8 +24,6 @@
 | ![故障史莱姆图标](../../assets/game-1/slimes/glitch.webp) | 故障史莱姆 *Glitch Slime* | 未知 | 无 | 无害 | 无 | ![史莱模](../../assets/game-1/icons/zones/slimeulation.webp) |
 | ![黄金史莱姆图标](../../assets/game-1/slimes/gold.webp) | 黄金史莱姆 *Gold Slime* | 特殊 | ![金姜](../../assets/game-1/icons/food/gilded-ginger.webp) | 无害 | 无 | 随机生成 |
 | ![招财史莱姆图标](../../assets/game-1/slimes/lucky.webp) | 招财史莱姆 *Lucky Slime* | 肉类 | 无 | 无害 | 无 | 随机生成 |
-
-手册的食物表将辣豆腐纳入可用食物，水银、故障、黄金、招财、星闪闪史莱姆和焦油怪除外。以下两节的食物表沿用这一注释。
 
 ### 提示
 
@@ -99,26 +97,24 @@
 
 | 图标 | 结晶 | 默认价 | 波动范围 |
 | :---: | :---: | :---: | :---: |
-| ![粉红结晶图标](../../assets/game-1/plorts/pink.webp) | 粉红结晶 | 11&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 3 至 24&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![岩石结晶图标](../../assets/game-1/plorts/rock.webp) | 岩石结晶 | 23&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 7 至 51&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![喵喵结晶图标](../../assets/game-1/plorts/tabby.webp) | 喵喵结晶 | 23&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 7 至 51&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![荧光结晶图标](../../assets/game-1/plorts/phosphor.webp) | 荧光结晶 | 23&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 7 至 51&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![辐射结晶图标](../../assets/game-1/plorts/rad.webp) | 辐射结晶 | 45&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 15 至 101&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![炸弹结晶图标](../../assets/game-1/plorts/boom.webp) | 炸弹结晶 | 45&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 15 至 101&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![蜂蜜结晶图标](../../assets/game-1/plorts/honey.webp) | 蜂蜜结晶 | 45&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 15 至 101&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![猎猫结晶图标](../../assets/game-1/plorts/hunter.webp) | 猎猫结晶 | 60&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 20 至 135&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![水滴结晶图标](../../assets/game-1/plorts/puddle.webp) | 水滴结晶 | 45&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 15 至 101&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![水晶结晶图标](../../assets/game-1/plorts/crystal.webp) | 水晶结晶 | 60&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 20 至 135&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![量子结晶图标](../../assets/game-1/plorts/quantum.webp) | 量子结晶 | 60&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 20 至 135&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![火焰结晶图标](../../assets/game-1/plorts/fire.webp) | 火焰结晶 | 45&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 15 至 101&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![旋风结晶图标](../../assets/game-1/plorts/dervish.webp) | 旋风结晶 | 75&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 25 至 169&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![藤蔓结晶图标](../../assets/game-1/plorts/tangle.webp) | 藤蔓结晶 | 75&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 25 至 169&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![马赛克结晶图标](../../assets/game-1/plorts/mosaic.webp) | 马赛克结晶 | 75&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 25 至 169&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![剑齿结晶图标](../../assets/game-1/plorts/saber.webp) | 剑齿结晶 | 60&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 20 至 135&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-| ![水银结晶图标](../../assets/game-1/plorts/quicksilver.webp) | 水银结晶 | 不适用 | 不适用 |
-| ![黄金结晶图标](../../assets/game-1/plorts/gold.webp) | 黄金结晶 | 300&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) | 98 至 676&nbsp;![新币](../../assets/game-1/currency/newbuck.webp) |
-
-水银结晶只能在莫奇庄园的交易机出售，每 10 个可获得 200&nbsp;![新币](../../assets/game-1/currency/newbuck.webp)。
+| ![粉红结晶图标](../../assets/game-1/plorts/pink.webp) | 粉红结晶 | 11 {{Newbuck}} | 3 至 24 {{Newbuck}} |
+| ![岩石结晶图标](../../assets/game-1/plorts/rock.webp) | 岩石结晶 | 23 {{Newbuck}} | 7 至 51 {{Newbuck}} |
+| ![喵喵结晶图标](../../assets/game-1/plorts/tabby.webp) | 喵喵结晶 | 23 {{Newbuck}} | 7 至 51 {{Newbuck}} |
+| ![荧光结晶图标](../../assets/game-1/plorts/phosphor.webp) | 荧光结晶 | 23 {{Newbuck}} | 7 至 51 {{Newbuck}} |
+| ![辐射结晶图标](../../assets/game-1/plorts/rad.webp) | 辐射结晶 | 45 {{Newbuck}} | 15 至 101 {{Newbuck}} |
+| ![炸弹结晶图标](../../assets/game-1/plorts/boom.webp) | 炸弹结晶 | 45 {{Newbuck}} | 15 至 101 {{Newbuck}} |
+| ![蜂蜜结晶图标](../../assets/game-1/plorts/honey.webp) | 蜂蜜结晶 | 45 {{Newbuck}} | 15 至 101 {{Newbuck}} |
+| ![猎猫结晶图标](../../assets/game-1/plorts/hunter.webp) | 猎猫结晶 | 60 {{Newbuck}} | 20 至 135 {{Newbuck}} |
+| ![水滴结晶图标](../../assets/game-1/plorts/puddle.webp) | 水滴结晶 | 45 {{Newbuck}} | 15 至 101 {{Newbuck}} |
+| ![水晶结晶图标](../../assets/game-1/plorts/crystal.webp) | 水晶结晶 | 60 {{Newbuck}} | 20 至 135 {{Newbuck}} |
+| ![量子结晶图标](../../assets/game-1/plorts/quantum.webp) | 量子结晶 | 60 {{Newbuck}} | 20 至 135 {{Newbuck}} |
+| ![火焰结晶图标](../../assets/game-1/plorts/fire.webp) | 火焰结晶 | 45 {{Newbuck}} | 15 至 101 {{Newbuck}} |
+| ![旋风结晶图标](../../assets/game-1/plorts/dervish.webp) | 旋风结晶 | 75 {{Newbuck}} | 25 至 169 {{Newbuck}} |
+| ![藤蔓结晶图标](../../assets/game-1/plorts/tangle.webp) | 藤蔓结晶 | 75 {{Newbuck}} | 25 至 169 {{Newbuck}} |
+| ![马赛克结晶图标](../../assets/game-1/plorts/mosaic.webp) | 马赛克结晶 | 75 {{Newbuck}} | 25 至 169 {{Newbuck}} |
+| ![剑齿结晶图标](../../assets/game-1/plorts/saber.webp) | 剑齿结晶 | 60 {{Newbuck}} | 20 至 135 {{Newbuck}} |
+| ![水银结晶图标](../../assets/game-1/plorts/quicksilver.webp) | [水银结晶](#table-note "水银结晶只能在莫奇庄园的交易机出售，每 10 个可获得 200 {{Newbuck}}。") | 不适用 | 不适用 |
+| ![黄金结晶图标](../../assets/game-1/plorts/gold.webp) | 黄金结晶 | 300 {{Newbuck}} | 98 至 676 {{Newbuck}} |
 
 ### 提示
 

@@ -1,34 +1,41 @@
-const iconSelector = '.article-table-icon';
+const noteSelector = '.article-table-note';
+const triggerSelector = `:is(.article-table-icon, ${noteSelector})`;
 let unbind: (() => void) | undefined;
 
 function bindTooltips() {
   unbind?.();
   const prose = document.querySelector('.prose');
   const tooltip = document.querySelector<HTMLElement>('.article-icon-tooltip');
+  const message = tooltip?.querySelector('.article-tooltip-message');
   const header = document.querySelector('.article-page .top');
-  if (!prose?.querySelector(iconSelector) || !tooltip) return;
+  if (!prose?.querySelector(triggerSelector) || !tooltip || !message) return;
 
   const events = new AbortController();
   const { signal } = events;
   let active: HTMLElement | null = null;
+  let anchor: HTMLElement | null = null;
   let pinned = false;
+  let closeFrame = 0;
 
   const dismiss = () => {
-    active?.removeAttribute('data-tooltip-open');
+    cancelAnimationFrame(closeFrame);
+    closeFrame = 0;
+    anchor?.removeAttribute('data-tooltip-open');
     active = null;
+    anchor = null;
     pinned = false;
     tooltip.removeAttribute('data-visible');
   };
 
   const position = () => {
-    if (!active) return;
-    const bounds = active.getBoundingClientRect();
+    if (!anchor) return;
+    const bounds = anchor.getBoundingClientRect();
     const viewport = window.visualViewport;
     const viewportLeft = viewport?.offsetLeft ?? 0;
     const viewportTop = viewport?.offsetTop ?? 0;
     const viewportRight = viewportLeft + (viewport?.width ?? document.documentElement.clientWidth);
     const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
-    const table = active.closest('table')?.getBoundingClientRect();
+    const table = (anchor.closest('.article-table-header-scroll') ?? anchor.closest('table'))?.getBoundingClientRect();
     const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
     const left = Math.max(viewportLeft, table?.left ?? viewportLeft);
     const right = Math.min(viewportRight, table?.right ?? viewportRight);
@@ -39,7 +46,7 @@ function bindTooltips() {
     }
 
     const gap = 6;
-    tooltip.style.maxWidth = `${viewportRight - viewportLeft - 2 * gap}px`;
+    tooltip.style.setProperty('--tooltip-available-width', `${viewportRight - viewportLeft - 2 * gap}px`);
     const { offsetWidth: width, offsetHeight: height } = tooltip;
     const center = (Math.max(bounds.left, left) + Math.min(bounds.right, right)) / 2;
     const above = bounds.top - height - gap;
@@ -50,41 +57,73 @@ function bindTooltips() {
     tooltip.setAttribute('data-visible', '');
   };
 
-  const show = (icon: HTMLElement, pin = false) => {
-    if (active !== icon) dismiss();
-    active = icon;
+  const show = (trigger: HTMLElement, pin = false) => {
+    if (active !== trigger) dismiss();
+    active = trigger;
     pinned = pin;
-    icon.setAttribute('data-tooltip-open', '');
-    tooltip.textContent = icon.getAttribute('aria-label');
+    const note = trigger.dataset.tableNote;
+    const cell = note && trigger.closest('button') ? trigger.closest('th') : null;
+    const headerCopy = cell?.closest('.article-table-frame')?.querySelector<HTMLElement>(
+      `.article-table-header-copy th:nth-child(${cell.cellIndex + 1}) ${noteSelector}`,
+    );
+    anchor = headerCopy ?? trigger;
+    anchor.setAttribute('data-tooltip-open', '');
+    tooltip.toggleAttribute('data-annotation', note !== undefined);
+    const template = trigger.querySelector('template');
+    if (template) message.replaceChildren(template.content.cloneNode(true));
+    else message.textContent = note ?? trigger.getAttribute('aria-label');
     position();
   };
 
+  const canDismiss = () => active && !pinned && !active.matches(':focus-visible') &&
+    !anchor?.hasAttribute('data-hover') && !tooltip.hasAttribute('data-hover');
+
   // Use the shared mouse state so compatibility events from touch don't trigger hover.
   const hover = new MutationObserver(() => {
-    const icon = prose.querySelector<HTMLElement>(`${iconSelector}[data-hover]`);
-    if (icon && icon !== active) show(icon);
-    else if (!icon && !pinned && !active?.matches(':focus-visible')) dismiss();
+    const trigger = prose.querySelector<HTMLElement>(`${triggerSelector}[data-hover]`);
+    if (trigger && trigger !== active && trigger !== anchor) {
+      show(trigger);
+    } else if (!trigger && canDismiss()) {
+      if (!active?.matches(noteSelector)) dismiss();
+      // The pointer can leave the heading before the floating annotation receives hover.
+      else if (!closeFrame) closeFrame = requestAnimationFrame(() => {
+        closeFrame = 0;
+        if (canDismiss()) dismiss();
+      });
+    }
   });
-  hover.observe(prose, { subtree: true, attributes: true, attributeFilter: ['data-hover'] });
+  const hoverOptions = { attributes: true, attributeFilter: ['data-hover'] };
+  hover.observe(prose, { ...hoverOptions, subtree: true });
+  hover.observe(tooltip, hoverOptions);
 
-  const iconFor = (target: EventTarget | null) => target instanceof Element
-    ? target.closest<HTMLElement>(iconSelector)
+  const triggerFor = (target: EventTarget | null) => target instanceof Element
+    ? target.closest<HTMLElement>(triggerSelector)
     : null;
 
   prose.addEventListener('focusin', event => {
-    const icon = iconFor(event.target);
-    if (icon?.matches(':focus-visible') && icon !== active) show(icon);
+    const trigger = triggerFor(event.target);
+    if (trigger?.matches(':focus-visible') && trigger !== active) show(trigger);
   }, { signal });
   prose.addEventListener('focusout', event => {
-    if (active && iconFor(event.target) === active && !active.hasAttribute('data-hover')) dismiss();
+    // A tap inside a pinned note can blur its button without focusing another control.
+    if (pinned && active?.matches(noteSelector) && !event.relatedTarget) return;
+    if (active && triggerFor(event.target) === active &&
+        !anchor?.hasAttribute('data-hover') && !tooltip.hasAttribute('data-hover')) dismiss();
   }, { signal });
 
+  document.addEventListener('pointerdown', event => {
+    if (!active?.matches(noteSelector) || !(event.target instanceof Node) || tooltip.contains(event.target)) return;
+    const trigger = triggerFor(event.target);
+    if (trigger !== active && trigger !== anchor) dismiss();
+  }, { signal, capture: true });
+
   document.addEventListener('click', event => {
-    const icon = iconFor(event.target);
+    if (event.target instanceof Node && tooltip.contains(event.target)) return;
+    const trigger = triggerFor(event.target);
     const pin = event.detail === 0 || (event as PointerEvent).pointerType === 'touch' ||
       document.documentElement.dataset.input === 'touch';
-    if (!icon || (pin && active === icon && pinned)) dismiss();
-    else show(icon, pin);
+    if (!trigger || (pin && (active === trigger || anchor === trigger) && pinned)) dismiss();
+    else show(trigger, pin);
   }, { signal });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') dismiss();

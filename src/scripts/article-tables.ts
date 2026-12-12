@@ -11,10 +11,6 @@ function bindArticleTables() {
     for (const measure of new Set(entries.map(entry => measurements.get(entry.target)))) measure?.();
   });
   const finePointer = matchMedia('(any-pointer: fine)');
-  const nativeClipping = CSS.supports('animation-timeline', '--article-table-scroll') &&
-    CSS.supports('timeline-scope', '--article-table-scroll') &&
-    CSS.supports('view-timeline-inset', '1px 0px') &&
-    CSS.supports('animation-range', 'exit-crossing 0% exit-crossing calc(100% - 1px)');
   const scrollbarUpdates: (() => void)[] = [];
   const controlPositions: (() => void)[] = [];
   const usesPointer = () => {
@@ -39,30 +35,13 @@ function bindArticleTables() {
     if (event.target !== document && !(event.target instanceof HTMLElement && event.target.matches('.article-scrollport'))) return;
     positionTableControls();
   }, { signal: events.signal, passive: true, capture: true });
-  let headerFrame = 0;
-  const root = document.documentElement;
-  const syncFallbackClip = () => {
-    headerFrame = 0;
-    positionTableControls();
-    const moving = root.getAnimations().some(animation =>
-      'transitionProperty' in animation && animation.transitionProperty === '--article-header-reveal');
-    if (moving) headerFrame = requestAnimationFrame(syncFallbackClip);
-  };
-  const headerObserver = nativeClipping ? undefined : new MutationObserver(() => {
-    if (!headerFrame) headerFrame = requestAnimationFrame(syncFallbackClip);
-  });
-  headerObserver?.observe(root, { attributes: true, attributeFilter: ['data-article-header-hidden'] });
-
   for (const table of tables) {
     const frame = document.createElement('div');
     frame.className = 'article-table-frame';
-    const clip = document.createElement('div');
-    clip.className = 'article-table-clip';
     const body = document.createElement('div');
     body.className = 'article-table-body';
     table.before(frame);
-    frame.append(clip);
-    clip.append(body);
+    frame.append(body);
     body.append(table);
 
     const head = table.tHead;
@@ -83,10 +62,21 @@ function bindArticleTables() {
       headerTable = document.createElement('table');
       headerTable.className = 'article-table-header-copy';
       headerTable.setAttribute('aria-hidden', 'true');
-      headerTable.inert = true;
+      const headerCopy = head.cloneNode(true) as HTMLTableSectionElement;
+      const notes = headerCopy.querySelectorAll<HTMLButtonElement>('.article-table-note');
+      headerTable.inert = notes.length === 0;
+      // Only the original header has focusable controls. The visible copy still handles taps and hover.
+      for (const cell of headerCopy.querySelectorAll('th')) cell.inert = !cell.querySelector('.article-table-note');
+      for (const note of notes) {
+        const visibleNote = document.createElement('span');
+        visibleNote.className = note.className;
+        visibleNote.setAttribute('data-table-note', note.dataset.tableNote ?? '');
+        visibleNote.append(...note.childNodes);
+        note.replaceWith(visibleNote);
+      }
       const colgroup = document.createElement('colgroup');
       colgroup.append(...columns);
-      headerTable.append(colgroup, head.cloneNode(true));
+      headerTable.append(colgroup, headerCopy);
       headerScroll.append(headerTable);
       stickyHeader.append(headerScroll);
       headerArea.append(stickyHeader);
@@ -117,18 +107,7 @@ function bindArticleTables() {
       }
     };
 
-    let previousCoveredHeight = 0;
     const positionControls = () => {
-      if (!nativeClipping && stickyHeader) {
-        const top = table.getBoundingClientRect().top;
-        const header = stickyHeader.getBoundingClientRect();
-        const coveredHeight = header.top > top + .5 ? header.bottom - top : 0;
-        if (coveredHeight !== previousCoveredHeight) {
-          if (coveredHeight > 0) body.style.setProperty('--table-covered-height', `${coveredHeight}px`);
-          else body.style.removeProperty('--table-covered-height');
-          previousCoveredHeight = coveredHeight;
-        }
-      }
       scrollbar.toggleAttribute('data-floating', !scrollbar.hidden && scrollbar.getBoundingClientRect().top < table.getBoundingClientRect().bottom - .5);
     };
     controlPositions.push(positionControls);
@@ -156,7 +135,6 @@ function bindArticleTables() {
         const span = Math.max(bounds.height, end - bounds.top);
         frame.style.setProperty('--table-header-height', `${bounds.height}px`);
         frame.style.setProperty('--table-header-span', `${span}px`);
-        if (nativeClipping) frame.toggleAttribute('data-scroll-clip', span > bounds.height);
         headerTable.style.inlineSize = `${bounds.width}px`;
         cells.forEach((cell, index) => {
           columns[index].style.inlineSize = `${cell.getBoundingClientRect().width}px`;
@@ -196,8 +174,6 @@ function bindArticleTables() {
     events.abort();
     observe.disconnect();
     inputObserver.disconnect();
-    headerObserver?.disconnect();
-    cancelAnimationFrame(headerFrame);
     unbind = undefined;
   };
 }

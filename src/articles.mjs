@@ -7,16 +7,40 @@ import { articleHeadingId, localArticle, sitePath } from './site.mjs';
 const content = import.meta.glob('../content/**/*.md', { query: '?raw', import: 'default' });
 const contentRoot = '../content/';
 const editions = { 'game-1': '一代', 'game-2': '二代', general: '通用' };
-const categories = { slimes: '史莱姆', ranch: '牧场与设施', world: '地图与探索', guides: '攻略' };
+const categories = { slimes: '史莱姆', resources: '资源', ranch: '牧场与设施', world: '地图与探索', guides: '攻略' };
+const firstGameChapters = ['game-1/slimes.md', 'game-1/resources.md'];
 const descriptions = {
-  'game-1/slimes.md': '弹嘟嘟！',
+  'game-1/slimes.md': '圆滚滚、弹嘟嘟！',
+  'game-1/resources.md': '吃穿用度可离不开这些。',
   'game-2/world/first-trip.md': '从温室出发，用一趟短程往返认熟彩虹岛的家门口。',
 };
-const articlePaths = new Set(Object.keys(content).sort().map(path => path.slice(contentRoot.length)).filter(path => {
-  const [edition] = path.split('/');
-  return Object.hasOwn(editions, edition);
-}));
+const discoveredPaths = Object.keys(content).sort()
+  .map(path => path.slice(contentRoot.length))
+  .filter(path => Object.hasOwn(editions, path.split('/')[0]));
+const articlePaths = new Set([
+  ...firstGameChapters.filter(path => discoveredPaths.includes(path)),
+  ...discoveredPaths,
+]);
 const markdown = new MarkdownIt({ html: false });
+const newbucksTemplate = '{{Newbuck}}';
+const newbucksIcon = sitePath(import.meta.env.BASE_URL, 'assets/game-1/currency/newbuck.webp');
+markdown.inline.ruler.before('text', 'newbucks', (state, silent) => {
+  const end = state.pos + newbucksTemplate.length;
+  if (end > state.posMax || !state.src.startsWith(newbucksTemplate, state.pos)) return false;
+  if (!silent) state.push('newbucks', 'img', 0).content = '新币';
+  state.pos = end;
+  return true;
+});
+markdown.renderer.rules.newbucks = () =>
+  `<img class="article-newbucks" src="${newbucksIcon}" alt="新币" width="20" height="20" decoding="async">`;
+markdown.renderer.rules.table_note_open = (tokens, index) => {
+  const note = markdown.utils.escapeHtml(tokens[index].meta.noteText);
+  return `<button class="article-table-note" type="button" data-table-note="${note}" aria-description="${note}">`;
+};
+markdown.renderer.rules.table_note_close = (tokens, index) => {
+  const html = tokens[index].meta?.noteHtml;
+  return html ? `<template>${html}</template></button>` : '</button>';
+};
 markdown.renderer.rules.heading_open = (tokens, index, options, _env, renderer) => {
   const token = tokens[index];
   const fragment = markdown.utils.escapeHtml(token.meta.fragment);
@@ -26,11 +50,13 @@ markdown.renderer.rules.heading_open = (tokens, index, options, _env, renderer) 
 };
 const renderImage = markdown.renderer.rules.image;
 const mediaSpinner = '<span class="loading-spinner article-media-spinner" aria-hidden="true"></span>';
+const isInlineIcon = token => token.type === 'image' && token.content &&
+  (token.meta?.inlineTableIcon || token.attrGet('src')?.includes('/game-1/icons/'));
 markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
   const token = tokens[index];
   const src = token.attrGet('src');
   const kind = /^#placeholder-(cover|icon)$/.exec(src)?.[1];
-  if (src?.includes('/game-1/icons/') && token.content) {
+  if (isInlineIcon(token) && !token.meta?.preview) {
     const label = markdown.utils.escapeHtml(token.content);
     token.attrSet('alt', '');
     const icon = renderer.renderToken(tokens, index, options);
@@ -52,15 +78,50 @@ markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
   return `<span class="image-placeholder image-placeholder-${kind}" role="img" aria-label="${label}待补">${caption}</span>`;
 };
 
+function resolveArticleImage(token, articleDirectory) {
+  const src = token.attrGet('src');
+  if (!src || /^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(src)) return;
+  const pathname = src.split(/[?#]/, 1)[0];
+  const asset = posix.normalize(posix.join(articleDirectory, pathname));
+  // ClientRouter can insert the article before the browser updates the page URL.
+  if (asset.startsWith('assets/')) token.attrSet('src', sitePath(import.meta.env.BASE_URL, asset + src.slice(pathname.length)));
+}
+
+function formatTableNote(token, articleDirectory) {
+  const [open, label, close] = token.children;
+  if (token.children.length !== 3 || open.type !== 'link_open' || label.type !== 'text' ||
+      close.type !== 'link_close' || open.attrGet('href') !== '#table-note') return;
+
+  const title = open.attrGet('title');
+  if (!title) return;
+  open.type = 'table_note_open';
+  close.type = 'table_note_close';
+  open.meta = { noteText: title };
+
+  const env = {};
+  const [inline] = markdown.parseInline(title, env);
+  const parts = inline.children;
+  if (parts.every(part => part.type === 'text') ||
+      !parts.every(part => ['text', 'image', 'newbucks'].includes(part.type))) return;
+
+  open.meta.noteText = parts.map(part => part.content).join('');
+  close.meta = { noteHtml: parts.map((part, index) => {
+    if (part.type === 'image') {
+      resolveArticleImage(part, articleDirectory);
+      return renderImage(parts, index, markdown.options, env, markdown.renderer);
+    }
+    return markdown.renderer.renderInline([part], markdown.options, env);
+  }).join('') };
+}
+
 function groupTableIcons(token, firstBodyRow) {
-  const isIcon = child => child.type === 'image' && child.content && child.attrGet('src')?.includes('/game-1/icons/');
-  const firstIcon = token.children.findIndex(isIcon);
+  const firstIcon = token.children.findIndex(isInlineIcon);
   if (firstIcon < 0) return;
 
   const tail = token.children.slice(firstIcon);
-  if (!tail.every(child => isIcon(child) || (child.type === 'text' && !child.content.trim()))) return;
+  if (!tail.every(child => isInlineIcon(child) || (child.type === 'text' && !child.content.trim()))) return;
 
-  const icons = tail.filter(isIcon);
+  const icons = tail.filter(isInlineIcon);
   const zones = icons.every(icon => icon.attrGet('src').includes('/game-1/icons/zones/'));
   if (firstBodyRow && !zones) return;
 
@@ -138,24 +199,25 @@ function renderArticle({ path, title, body }) {
       if (token.tag === 'h2') outline.push({ title, id });
     }
 
+    const isTableHeading = token.type === 'inline' && tokens[i - 1]?.type === 'th_open';
     const isTableCell = token.type === 'inline' && tokens[i - 1]?.type === 'td_open';
     const isFirstTableCell = isTableCell && tokens[i - 2]?.type === 'tr_open';
-    if (token.type === 'inline' && tokens[i - 1]?.type === 'th_open' && token.content.trim() === '危险性') dangerColumn = column;
+    if (isTableHeading && token.content.trim() === '危险性') dangerColumn = column;
+    if (isTableHeading || isTableCell) formatTableNote(token, articleDirectory);
     if (isTableCell && column === dangerColumn) formatDanger(token);
-    if (isTableCell && !isFirstTableCell) groupTableIcons(token, firstBodyRow);
 
     for (const child of token.children ?? []) {
       if (child.type === 'image') {
-        const src = child.attrGet('src');
-        if (src && !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(src)) {
-          const pathname = src.split(/[?#]/, 1)[0];
-          const asset = posix.normalize(posix.join(articleDirectory, pathname));
-          // ClientRouter can insert the article before the browser has updated the page URL.
-          if (asset.startsWith('assets/')) child.attrSet('src', sitePath(import.meta.env.BASE_URL, asset + src.slice(pathname.length)));
-        }
+        resolveArticleImage(child, articleDirectory);
         child.attrSet('loading', 'lazy');
         child.attrSet('decoding', 'async');
-        if (isFirstTableCell && token.children.length === 1) child.meta = { ...child.meta, preview: true };
+        const src = child.attrGet('src');
+        if ((isFirstTableCell && token.children.length === 1) || src?.includes('/resources/collectibles/')) {
+          child.meta = { ...child.meta, preview: true };
+        }
+        if (isTableCell && !isFirstTableCell && src?.includes('/game-1/slimes/')) {
+          child.meta = { ...child.meta, inlineTableIcon: true };
+        }
       }
       if (child.type !== 'link_open') continue;
 
@@ -168,6 +230,7 @@ function renderArticle({ path, title, body }) {
         child.attrSet('href', relative + href.slice(rawPath.length));
       }
     }
+    if (isTableCell && !isFirstTableCell) groupTableIcons(token, firstBodyRow);
   }
 
   const html = markdown.renderer.render(tokens, markdown.options, env);

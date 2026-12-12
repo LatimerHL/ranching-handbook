@@ -6,6 +6,10 @@
 
 首页和站内文章由 Astro 构建，共用 `BaseLayout` 的页面转场、字体和主题。站点自动读取 `content/game-1/`、`content/game-2/` 和 `content/general/` 下的 Markdown。直接放在这些目录下的文章在侧栏平铺，子目录下的文章归入默认收起的抽屉。用一级标题写文章名，用二级标题划分本页目录。需要导语时，可以在 `src/articles.mjs` 中添加。文章之间可以用相对路径链接到对应的 `.md` 文件。
 
+表格注释写在相关的表头或单元格里，使用 `[单元格文字](#table-note "注释内容")`。注释可包含行内图标，显示为支持悬停和轻触的气泡。
+
+行内新币图标用 `{{Newbuck}}`，例如 `11 {{Newbuck}}`。
+
 通用动效在 `src/styles/motion.css` 中定义。`motion-rise` 用于内容淡入上移，`motion-feedback` 用于按钮和链接的按压反馈。
 
 ## 媒体格式
@@ -28,10 +32,6 @@ im.save(dst, "WEBP", quality=95, method=6)
 - 命名全小写、连字符分词；替换素材保持同名，避免改引用。
 - 不做 AVIF/JXL 多格式分支：WebP 已覆盖全部目标浏览器；将来要上 AVIF 就用 `<picture>` 以 WebP 兜底。
 - `assets/` 目前还留着两张无引用的 keyart PNG（约 3.3 MB）和 `ranch.webp`（319 KB）；[build.mjs](build.mjs) 会整目录拷进 `dist/`，放进 `assets/` 就等于进部署产物，别放草稿。
-
-#### 鼠标指针
-
-CSS `cursor:` 对 WebP 的支持在部分浏览器上不稳定，所以指针保持 PNG：`assets/cursors/` 下 32/64 两档、明暗各一套，合计约 9 KB。
 
 ### 音频
 
